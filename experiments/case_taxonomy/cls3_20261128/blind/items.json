@@ -1,0 +1,1144 @@
+[
+ {
+  "id": "B01",
+  "位置": "arch/riscv/include/asm/pgtable-64.h:192",
+  "函数": "pud_leaf",
+  "架构": "riscv",
+  "规则做了什么": "页表 / 交换项编码检查：在 21 个构建上逐位求值页表的构造、修改和判断接口，按多数构建归纳规律（例如“经过某修改接口后，某判断接口的结果为真”“某位在修改后保持或改变”“编码后再解码，字段原样读回”），报告偏离多数的构建。签名：EC|族|报告接口|规律（多数→本构建，或“截断:字段”）|观察接口|组合号|构建。",
+  "签名": "EC|PT|pud_leaf|true→false|pud_leaf|组合 1|构建 riscv64_thp",
+  "关键资源": "经 pud_leaf() 处理后的页表项（构建 riscv64_thp）",
+  "要观察的性质": "观察 pud_leaf() 的结果与多数架构一致（多数为 true，本构建为 false）",
+  "不算失配的条件": "差异属于架构允许的实现差异，公共代码不依赖这个值",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "kernel/events/core.c:8511 perf_get_pgtable_size",
+    "line": 8543,
+    "kind": "调用",
+    "iface": "pud_leaf",
+    "bind": "arch/riscv/include/asm/pgtable-64.h:193",
+    "guards": [
+     "提前返回：pgd_none(pgd)",
+     "提前返回：pgd_leaf(pgd)",
+     "提前返回：!p4d_present(p4d)",
+     "提前返回：p4d_leaf(p4d)"
+    ],
+    "config": [
+     "CONFIG_HAVE_GUP_FAST"
+    ]
+   },
+   {
+    "build": "riscv",
+    "F": "mm/gup.c:942 follow_pud_mask",
+    "line": 956,
+    "kind": "调用",
+    "iface": "pud_leaf",
+    "bind": "arch/riscv/include/asm/pgtable-64.h:193",
+    "guards": [
+     "提前返回：!pud_present(pud)"
+    ],
+    "config": [
+     "CONFIG_MMU"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B02",
+  "位置": "kernel/watchdog.c:664",
+  "函数": "get_timestamp",
+  "架构": "",
+  "规则做了什么": "位宽检查：在 32 位和 64 位构建之间找“值被赋给或传给更窄的类型”的地方，主表只留这个值来自架构接口（架构函数的返回值或架构宏）的行。签名第一段是形态：A 窄化（宽值赋给窄类型）、B 移位后再扩宽、C 掩码丢高位。",
+  "签名": "A|return:return|running_clock()>>30LL",
+  "关键资源": "返回值 `running_clock()>>30LL`",
+  "要观察的性质": "在 32 位架构上，这个值放得下目标类型，高位不被截掉",
+  "不算失配的条件": "在所有架构上它的取值都不超过目标类型的范围",
+  "前两条边界证据": [
+   {
+    "build": "powerpc",
+    "F": "kernel/watchdog.c:662 get_timestamp",
+    "line": 664,
+    "kind": "调用",
+    "iface": "running_clock",
+    "bind": "arch/powerpc/kernel/time.c:699",
+    "guards": [],
+    "config": [
+     "CONFIG_SOFTLOCKUP_DETECTOR"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B03",
+  "位置": "include/linux/swapops.h:75",
+  "函数": "pte_swp_clear_flags",
+  "架构": "",
+  "规则做了什么": "和“present 专用接口”检查类似，接口组更多：只对 present 项有定义的读接口和修改接口，以及只对交换格式项有定义的读接口和修改接口。dom 在调用处直接判断；lift 是某包装函数把形参直接交给这类接口，再到包装函数的调用处判断。签名：dom|接口|实参，或 lift|包装函数@形参号|接口|实参。",
+  "签名": "dom|pte_swp_soft_dirty|pte",
+  "关键资源": "页表项 `pte`（交给 pte_swp_soft_dirty()）",
+  "要观察的性质": "调用 pte_swp_soft_dirty() 时该项是非 present 且非空的交换格式项（pte_swp_soft_dirty 只对交换格式项有定义）",
+  "不算失配的条件": "调用前已确认是交换格式项（不是 present 项、不是空项）",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "include/linux/swapops.h:71 pte_swp_clear_flags",
+    "line": 75,
+    "kind": "调用",
+    "iface": "pte_swp_soft_dirty",
+    "bind": "arch/riscv/include/asm/pgtable.h:515",
+    "guards": [],
+    "config": [
+     "_LINUX_SWAPOPS_H",
+     "CONFIG_MMU"
+    ]
+   },
+   {
+    "build": "x86_64",
+    "F": "include/linux/swapops.h:71 pte_swp_clear_flags",
+    "line": 75,
+    "kind": "调用",
+    "iface": "pte_swp_soft_dirty",
+    "bind": "arch/x86/include/asm/pgtable.h:1534",
+    "guards": [],
+    "config": [
+     "_LINUX_SWAPOPS_H",
+     "CONFIG_MMU"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B04",
+  "位置": "fs/jbd2/journal.c:1719",
+  "函数": "journal_reset",
+  "架构": "",
+  "规则做了什么": "位宽检查：在 32 位和 64 位构建之间找“值被赋给或传给更窄的类型”的地方，主表只留这个值来自架构接口（架构函数的返回值或架构宏）的行。签名第一段是形态：A 窄化（宽值赋给窄类型）、B 移位后再扩宽、C 掩码丢高位。",
+  "签名": "A|assign:journal->j_first|first",
+  "关键资源": "赋给 `journal->j_first` 的值 `first`",
+  "要观察的性质": "在 32 位架构上，这个值放得下目标类型，高位不被截掉",
+  "不算失配的条件": "在所有架构上它的取值都不超过目标类型的范围",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "fs/jbd2/journal.c:1705 journal_reset",
+    "line": 1710,
+    "kind": "调用",
+    "iface": "__fswab32",
+    "bind": "include/uapi/linux/swab.h:57",
+    "guards": [],
+    "config": []
+   },
+   {
+    "build": "arm64",
+    "F": "fs/jbd2/journal.c:1705 journal_reset",
+    "line": 1710,
+    "kind": "调用",
+    "iface": "__fswab32",
+    "bind": "include/uapi/linux/swab.h:57",
+    "guards": [],
+    "config": []
+   }
+  ]
+ },
+ {
+  "id": "B05",
+  "位置": "fs/proc/task_mmu.c:2510",
+  "函数": "make_uffd_wp_pte",
+  "架构": "",
+  "规则做了什么": "和“present 专用接口”检查类似，接口组更多：只对 present 项有定义的读接口和修改接口，以及只对交换格式项有定义的读接口和修改接口。dom 在调用处直接判断；lift 是某包装函数把形参直接交给这类接口，再到包装函数的调用处判断。签名：dom|接口|实参，或 lift|包装函数@形参号|接口|实参。",
+  "签名": "dom|pte_mkuffd|*pte",
+  "关键资源": "页表项 `*pte`（交给 pte_mkuffd()）",
+  "要观察的性质": "调用 pte_mkuffd() 时该项是 present 项（修改接口，用在非 present 项上会把项改坏）",
+  "不算失配的条件": "调用前已确认是 present 项",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "fs/proc/task_mmu.c:2503 make_uffd_wp_pte",
+    "line": 2510,
+    "kind": "调用",
+    "iface": "pte_mkuffd",
+    "bind": "arch/riscv/include/asm/pgtable.h:421",
+    "guards": [
+     "包住（then）：pte_present(ptent)"
+    ],
+    "config": [
+     "CONFIG_PROC_PAGE_MONITOR"
+    ]
+   },
+   {
+    "build": "arm64",
+    "F": "fs/proc/task_mmu.c:2503 make_uffd_wp_pte",
+    "line": 2510,
+    "kind": "调用",
+    "iface": "pte_mkuffd",
+    "bind": "arch/arm64/include/asm/pgtable.h:353",
+    "guards": [
+     "包住（then）：pte_present(ptent)"
+    ],
+    "config": [
+     "CONFIG_PROC_PAGE_MONITOR"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B06",
+  "位置": "arch/arm/include/asm/pgtable.h:289",
+  "函数": "__swp_entry",
+  "架构": "arm",
+  "规则做了什么": "页表 / 交换项编码检查：在 21 个构建上逐位求值页表的构造、修改和判断接口，按多数构建归纳规律（例如“经过某修改接口后，某判断接口的结果为真”“某位在修改后保持或改变”“编码后再解码，字段原样读回”），报告偏离多数的构建。签名：EC|族|报告接口|规律（多数→本构建，或“截断:字段”）|观察接口|组合号|构建。",
+  "签名": "EC|SW|__swp_entry|截断:offset|组合 48|构建 arm_lpae",
+  "关键资源": "__swp_entry() 编码的 offset 字段（构建 arm_lpae）",
+  "要观察的性质": "合法范围内的值编码后再解码能原样读回，不被截断",
+  "不算失配的条件": "该架构的合法取值本来就在编码宽度内",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "include/linux/swapops.h:115 swp_entry_to_pte",
+    "line": 119,
+    "kind": "宏",
+    "iface": "__swp_entry",
+    "bind": "arch/riscv/include/asm/pgtable.h:1196",
+    "guards": [],
+    "config": [
+     "_LINUX_SWAPOPS_H",
+     "CONFIG_MMU"
+    ]
+   },
+   {
+    "build": "riscv",
+    "F": "include/linux/swapops.h:334 swp_entry_to_pmd",
+    "line": 338,
+    "kind": "宏",
+    "iface": "__swp_entry",
+    "bind": "arch/riscv/include/asm/pgtable.h:1196",
+    "guards": [],
+    "config": [
+     "_LINUX_SWAPOPS_H",
+     "CONFIG_MMU",
+     "CONFIG_ARCH_HAS_PMD_SOFTLEAVES"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B07",
+  "位置": "fs/aio.c:1200",
+  "函数": "flush_dcache_folio",
+  "架构": "sh",
+  "规则做了什么": "公共代码里找原子区间和关中断区间（自旋锁、local_irq_save 等），沿调用链向下传播；再看各架构对被调用钩子的实现会不会睡眠，或发 IPI 并等待；只有少数架构的实现会这样时报出。签名：钩子|架构|sleep 或 ipi|调用点。",
+  "签名": "flush_dcache_folio|sh|ipi|调用点 fs/aio.c:1200 aio_complete",
+  "关键资源": "架构钩子 flush_dcache_folio() 的 sh 实现（调用点 fs/aio.c:1200 aio_complete）",
+  "要观察的性质": "在调用点的上下文（关中断）里调用它不会发 IPI 并等待",
+  "不算失配的条件": "调用点实际没有关中断，或这种调用走不到发 IPI 的路径",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "fs/aio.c:1174 aio_complete",
+    "line": 1200,
+    "kind": "调用",
+    "iface": "flush_dcache_folio",
+    "bind": "arch/riscv/include/asm/cacheflush.h:24",
+    "guards": [],
+    "config": []
+   },
+   {
+    "build": "arm64",
+    "F": "fs/aio.c:1174 aio_complete",
+    "line": 1200,
+    "kind": "调用",
+    "iface": "flush_dcache_folio",
+    "bind": "arch/arm64/include/asm/cacheflush.h:132（声明）",
+    "guards": [],
+    "config": []
+   }
+  ]
+ },
+ {
+  "id": "B08",
+  "位置": "arch/mips/include/asm/pgtable-32.h:241",
+  "函数": "__swp_entry",
+  "架构": "mips",
+  "规则做了什么": "页表 / 交换项编码检查：在 21 个构建上逐位求值页表的构造、修改和判断接口，按多数构建归纳规律（例如“经过某修改接口后，某判断接口的结果为真”“某位在修改后保持或改变”“编码后再解码，字段原样读回”），报告偏离多数的构建。签名：EC|族|报告接口|规律（多数→本构建，或“截断:字段”）|观察接口|组合号|构建。",
+  "签名": "EC|SW|__swp_entry|截断:offset|组合 96|构建 mips32xpa,mips64|多处定义",
+  "关键资源": "__swp_entry() 编码的 offset 字段（构建 mips32xpa,mips64）",
+  "要观察的性质": "合法范围内的值编码后再解码能原样读回，不被截断",
+  "不算失配的条件": "该架构的合法取值本来就在编码宽度内",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "include/linux/swapops.h:115 swp_entry_to_pte",
+    "line": 119,
+    "kind": "宏",
+    "iface": "__swp_entry",
+    "bind": "arch/riscv/include/asm/pgtable.h:1196",
+    "guards": [],
+    "config": [
+     "_LINUX_SWAPOPS_H",
+     "CONFIG_MMU"
+    ]
+   },
+   {
+    "build": "riscv",
+    "F": "include/linux/swapops.h:334 swp_entry_to_pmd",
+    "line": 338,
+    "kind": "宏",
+    "iface": "__swp_entry",
+    "bind": "arch/riscv/include/asm/pgtable.h:1196",
+    "guards": [],
+    "config": [
+     "_LINUX_SWAPOPS_H",
+     "CONFIG_MMU",
+     "CONFIG_ARCH_HAS_PMD_SOFTLEAVES"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B09",
+  "位置": "mm/highmem.c:707",
+  "函数": "__kmap_local_sched_in",
+  "架构": "",
+  "规则做了什么": "TLB / 缓存刷新钩子检查。T2：公共函数改了内核页表（如 set_pte_at(&init_mm, …)），向上 8 层调用链里没有调用刷新钩子；T1a/T1c/R1：架构的刷新钩子对某段地址不生效，或与同架构其他钩子不一致；T3：flush_cache_page 的页框号参数或刷新范围可疑；T4：公共侧写页或装映射后没做缓存维护。",
+  "签名": "T2|set_pte_at(&init_mm)",
+  "关键资源": "内核页表的改动：set_pte_at(&init_mm)（建立、改动或释放内核映射）",
+  "要观察的性质": "改动后本函数或调用链（向上至多 8 层）调用了 TLB/缓存刷新钩子，使改动在需要刷新的架构上生效",
+  "不算失配的条件": "调用链上有刷新，或这项改动在被使用前已由其他机制保证生效（例如延迟统一刷新）",
+  "前两条边界证据": [
+   {
+    "build": "arm",
+    "F": "mm/highmem.c:683 __kmap_local_sched_in",
+    "line": 707,
+    "kind": "调用",
+    "iface": "set_ptes",
+    "bind": "arch/arm/include/asm/pgtable.h:203（声明）",
+    "guards": [
+     "提前返回：IS_ENABLED(CONFIG_DEBUG_KMAP_LOCAL) && !(i & 0x01)",
+     "提前返回：WARN_ON_ONCE(pte_none(pteval))"
+    ],
+    "config": [
+     "CONFIG_KMAP_LOCAL"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B10",
+  "位置": "arch/arm/mm/init.c:419",
+  "函数": "free_initmem",
+  "架构": "arm",
+  "规则做了什么": "__weak 默认实现和架构覆盖实现比较：默认实现会调用某个效果函数，某架构的覆盖实现只在条件成立时才调用它，或者提前返回跳过它。签名：WK|函数|架构|效果函数|形态|条件。",
+  "签名": "WK|free_initmem|arm|free_initmem_default|conditional-effect|!machine_is_integrator()&&!machine_is_cintegrator()",
+  "关键资源": "弱定义 free_initmem() 默认实现的效果：调用 free_initmem_default()",
+  "要观察的性质": "arm 的覆盖实现在所有路径上都完成这项效果（它只在 `!machine_is_integrator()&&!machine_is_cintegrator()` 成立时才做）",
+  "不算失配的条件": "条件不满足的情形在该架构上本就不需要这项效果",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "init/main.c:1549 kernel_init",
+    "line": 1569,
+    "kind": "调用",
+    "iface": "free_initmem",
+    "bind": "arch/riscv/kernel/setup.c:376",
+    "guards": [],
+    "config": []
+   },
+   {
+    "build": "arm64",
+    "F": "init/main.c:1549 kernel_init",
+    "line": 1569,
+    "kind": "调用",
+    "iface": "free_initmem",
+    "bind": "arch/arm64/mm/init.c:389",
+    "guards": [],
+    "config": []
+   }
+  ]
+ },
+ {
+  "id": "B11",
+  "位置": "mm/swap.h:124",
+  "函数": "__swap_offset_to_cluster",
+  "架构": "",
+  "规则做了什么": "页大小派生阶数检查：对每种“架构 × 页大小”算出由页大小派生的阶数或大小（如 HPAGE_PMD_ORDER、PMD_ORDER），和页缓存的上限 MAX_PAGECACHE_ORDER 比较；在页缓存相关的公共函数里用到它，而本函数没出现与上限的比较时报出。签名是用到的宏。",
+  "签名": "SWAPFILE_CLUSTER",
+  "关键资源": "由页大小派生的阶数/大小 SWAPFILE_CLUSTER",
+  "要观察的性质": "在每种“架构 × 页大小”下都不超过页缓存上限 MAX_PAGECACHE_ORDER",
+  "不算失配的条件": "所有组合下都不超过上限，或使用前已和上限比较",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "mm/swap.h:122 __swap_offset_to_cluster",
+    "line": 126,
+    "kind": "常量",
+    "iface": "SWAPFILE_CLUSTER",
+    "bind": "PMD_SHIFT（arch/riscv/include/asm/pgtable-64.h:39）",
+    "guards": [],
+    "config": [
+     "_MM_SWAP_H",
+     "CONFIG_SWAP"
+    ]
+   },
+   {
+    "build": "riscv",
+    "F": "mm/swap.h:122 __swap_offset_to_cluster",
+    "line": 127,
+    "kind": "常量",
+    "iface": "SWAPFILE_CLUSTER",
+    "bind": "PMD_SHIFT（arch/riscv/include/asm/pgtable-64.h:39）",
+    "guards": [],
+    "config": [
+     "_MM_SWAP_H",
+     "CONFIG_SWAP"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B12",
+  "位置": "arch/powerpc/mm/book3s64/pgtable.c:0",
+  "函数": "pudp_huge_get_and_clear_full",
+  "架构": "powerpc",
+  "规则做了什么": "在同一组页表接口的各架构实现之间比较。规则 A：读清类接口在多数架构上用原子操作实现，少数架构不是；规则 B：少数架构的实现里断言入参是 present（VM_BUG_ON(!p?d_present)），再看公共调用方会不会传进非 present 的项。签名第二段是 A 或 B。",
+  "签名": "XA|B|pudp_huge_get_and_clear_full|powerpc",
+  "关键资源": "pudp_huge_get_and_clear_full() 收到的页表项（powerpc 实现）",
+  "要观察的性质": "架构实现对非 present 项的假设（VM_BUG_ON(!p?d_present)）与公共调用方实际传入的项一致",
+  "不算失配的条件": "所有公共调用方都只传 present 项",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "mm/debug_vm_pgtable.c:341 pud_advanced_tests",
+    "line": 389,
+    "kind": "调用",
+    "iface": "pudp_huge_get_and_clear_full",
+    "bind": "include/linux/pgtable.h:836",
+    "guards": [
+     "提前返回：!",
+     "提前返回：!page"
+    ],
+    "config": [
+     "CONFIG_TRANSPARENT_HUGEPAGE",
+     "CONFIG_HAVE_ARCH_TRANSPARENT_HUGEPAGE_PUD",
+     "__PAGETABLE_PMD_FOLDED"
+    ]
+   },
+   {
+    "build": "riscv",
+    "F": "mm/huge_memory.c:3003 zap_huge_pud",
+    "line": 3013,
+    "kind": "调用",
+    "iface": "pudp_huge_get_and_clear_full",
+    "bind": "include/linux/pgtable.h:836",
+    "guards": [
+     "提前返回：!ptl"
+    ],
+    "config": [
+     "CONFIG_HAVE_ARCH_TRANSPARENT_HUGEPAGE_PUD"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B13",
+  "位置": "arch/x86/include/asm/pgtable.h:615",
+  "函数": "pud_wrprotect",
+  "架构": "x86",
+  "规则做了什么": "页表 / 交换项编码检查：在 21 个构建上逐位求值页表的构造、修改和判断接口，按多数构建归纳规律（例如“经过某修改接口后，某判断接口的结果为真”“某位在修改后保持或改变”“编码后再解码，字段原样读回”），报告偏离多数的构建。签名：EC|族|报告接口|规律（多数→本构建，或“截断:字段”）|观察接口|组合号|构建。",
+  "签名": "EC|PT|pud_wrprotect|改变→保持|pud_write|组合 1|构建 x86_64",
+  "关键资源": "调用 pud_wrprotect() 前后的页表项（构建 x86_64）",
+  "要观察的性质": "pud_wrprotect() 对 pud_write() 的影响与多数架构一致（多数：改变，本构建：保持）",
+  "不算失配的条件": "差异属于架构允许的实现差异，公共代码不依赖这个值",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "mm/debug_vm_pgtable.c:300 pud_basic_tests",
+    "line": 329,
+    "kind": "调用",
+    "iface": "pud_wrprotect",
+    "bind": "arch/riscv/include/asm/pgtable.h:1062",
+    "guards": [
+     "提前返回：!"
+    ],
+    "config": [
+     "CONFIG_TRANSPARENT_HUGEPAGE",
+     "CONFIG_HAVE_ARCH_TRANSPARENT_HUGEPAGE_PUD"
+    ]
+   },
+   {
+    "build": "riscv",
+    "F": "mm/debug_vm_pgtable.c:300 pud_basic_tests",
+    "line": 328,
+    "kind": "调用",
+    "iface": "pud_wrprotect",
+    "bind": "arch/riscv/include/asm/pgtable.h:1062",
+    "guards": [
+     "提前返回：!"
+    ],
+    "config": [
+     "CONFIG_TRANSPARENT_HUGEPAGE",
+     "CONFIG_HAVE_ARCH_TRANSPARENT_HUGEPAGE_PUD"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B14",
+  "位置": "arch/powerpc/mm/book3s64/slice.c:817",
+  "函数": "vma_mmu_pagesize",
+  "架构": "powerpc",
+  "规则做了什么": "__weak 默认实现和架构覆盖实现比较：默认实现会调用某个效果函数，某架构的覆盖实现只在条件成立时才调用它，或者提前返回跳过它。签名：WK|函数|架构|效果函数|形态|条件。",
+  "签名": "WK|vma_mmu_pagesize|powerpc|vma_kernel_pagesize|conditional-effect|radix_enabled()",
+  "关键资源": "弱定义 vma_mmu_pagesize() 默认实现的效果：调用 vma_kernel_pagesize()",
+  "要观察的性质": "powerpc 的覆盖实现在所有路径上都完成这项效果（它只在 `radix_enabled()` 成立时才做）",
+  "不算失配的条件": "条件不满足的情形在该架构上本就不需要这项效果",
+  "前两条边界证据": [
+   {
+    "build": "powerpc",
+    "F": "fs/proc/task_mmu.c:1459 show_smap",
+    "line": 1471,
+    "kind": "调用",
+    "iface": "vma_mmu_pagesize",
+    "bind": "arch/powerpc/mm/book3s64/slice.c:813",
+    "guards": [],
+    "config": [
+     "CONFIG_PROC_PAGE_MONITOR"
+    ]
+   },
+   {
+    "build": "powerpc",
+    "F": "mm/userfaultfd.c:2648 userfaultfd_huge_must_wait",
+    "line": 2657,
+    "kind": "调用",
+    "iface": "vma_mmu_pagesize",
+    "bind": "arch/powerpc/mm/book3s64/slice.c:813",
+    "guards": [],
+    "config": [
+     "CONFIG_HUGETLB_PAGE"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B15",
+  "位置": "arch/mips/mm/init.c:499",
+  "函数": "free_initmem",
+  "架构": "mips",
+  "规则做了什么": "__weak 默认实现和架构覆盖实现比较：默认实现会调用某个效果函数，某架构的覆盖实现只在条件成立时才调用它，或者提前返回跳过它。签名：WK|函数|架构|效果函数|形态|条件。",
+  "签名": "WK|free_initmem|mips|free_initmem_default|conditional-effect|!(free_init_pages_eva)",
+  "关键资源": "弱定义 free_initmem() 默认实现的效果：调用 free_initmem_default()",
+  "要观察的性质": "mips 的覆盖实现在所有路径上都完成这项效果（它只在 `!(free_init_pages_eva)` 成立时才做）",
+  "不算失配的条件": "条件不满足的情形在该架构上本就不需要这项效果",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "init/main.c:1549 kernel_init",
+    "line": 1569,
+    "kind": "调用",
+    "iface": "free_initmem",
+    "bind": "arch/riscv/kernel/setup.c:376",
+    "guards": [],
+    "config": []
+   },
+   {
+    "build": "arm64",
+    "F": "init/main.c:1549 kernel_init",
+    "line": 1569,
+    "kind": "调用",
+    "iface": "free_initmem",
+    "bind": "arch/arm64/mm/init.c:389",
+    "guards": [],
+    "config": []
+   }
+  ]
+ },
+ {
+  "id": "B16",
+  "位置": "arch/loongarch/include/asm/pgtable.h:409",
+  "函数": "pte_mkyoung",
+  "架构": "loongarch",
+  "规则做了什么": "页表 / 交换项编码检查：在 21 个构建上逐位求值页表的构造、修改和判断接口，按多数构建归纳规律（例如“经过某修改接口后，某判断接口的结果为真”“某位在修改后保持或改变”“编码后再解码，字段原样读回”），报告偏离多数的构建。签名：EC|族|报告接口|规律（多数→本构建，或“截断:字段”）|观察接口|组合号|构建。",
+  "签名": "EC|PT|pte_mkyoung|保持→改变|pte_young|组合 1|构建 loongarch",
+  "关键资源": "调用 pte_mkyoung() 前后的页表项（构建 loongarch）",
+  "要观察的性质": "pte_mkyoung() 对 pte_young() 的影响与多数架构一致（多数：保持，本构建：改变）",
+  "不算失配的条件": "差异属于架构允许的实现差异，公共代码不依赖这个值",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "mm/internal.h:412 folio_pte_batch_flags",
+    "line": 460,
+    "kind": "调用",
+    "iface": "pte_mkyoung",
+    "bind": "arch/riscv/include/asm/pgtable.h:475",
+    "guards": [
+     "包住（then）：any_young"
+    ],
+    "config": [
+     "__MM_INTERNAL_H",
+     "CONFIG_MMU"
+    ]
+   },
+   {
+    "build": "riscv",
+    "F": "mm/gup.c:763 follow_pfn_pte",
+    "line": 772,
+    "kind": "调用",
+    "iface": "pte_mkyoung",
+    "bind": "arch/riscv/include/asm/pgtable.h:475",
+    "guards": [
+     "包住（then）：flags & FOLL_TOUCH"
+    ],
+    "config": [
+     "CONFIG_MMU"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B17",
+  "位置": "arch/powerpc/include/asm/book3s/64/pgtable.h:903",
+  "函数": "pud_mkclean",
+  "架构": "powerpc",
+  "规则做了什么": "页表 / 交换项编码检查：在 21 个构建上逐位求值页表的构造、修改和判断接口，按多数构建归纳规律（例如“经过某修改接口后，某判断接口的结果为真”“某位在修改后保持或改变”“编码后再解码，字段原样读回”），报告偏离多数的构建。签名：EC|族|报告接口|规律（多数→本构建，或“截断:字段”）|观察接口|组合号|构建。",
+  "签名": "EC|PT|pud_mkclean|false→true|pud_present|组合 1|构建 ppc64le",
+  "关键资源": "经 pud_mkclean() 处理后的页表项（构建 ppc64le）",
+  "要观察的性质": "观察 pud_present() 的结果与多数架构一致（多数为 false，本构建为 true）",
+  "不算失配的条件": "差异属于架构允许的实现差异，公共代码不依赖这个值",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "mm/debug_vm_pgtable.c:300 pud_basic_tests",
+    "line": 328,
+    "kind": "调用",
+    "iface": "pud_mkclean",
+    "bind": "arch/riscv/include/asm/pgtable.h:1092",
+    "guards": [
+     "提前返回：!"
+    ],
+    "config": [
+     "CONFIG_TRANSPARENT_HUGEPAGE",
+     "CONFIG_HAVE_ARCH_TRANSPARENT_HUGEPAGE_PUD"
+    ]
+   },
+   {
+    "build": "riscv",
+    "F": "mm/debug_vm_pgtable.c:300 pud_basic_tests",
+    "line": 324,
+    "kind": "调用",
+    "iface": "pud_mkclean",
+    "bind": "arch/riscv/include/asm/pgtable.h:1092",
+    "guards": [
+     "提前返回：!"
+    ],
+    "config": [
+     "CONFIG_TRANSPARENT_HUGEPAGE",
+     "CONFIG_HAVE_ARCH_TRANSPARENT_HUGEPAGE_PUD"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B18",
+  "位置": "kernel/power/snapshot.c:71",
+  "函数": "set_memory_rw",
+  "架构": "riscv",
+  "规则做了什么": "公共代码里找原子区间和关中断区间（自旋锁、local_irq_save 等），沿调用链向下传播；再看各架构对被调用钩子的实现会不会睡眠，或发 IPI 并等待；只有少数架构的实现会这样时报出。签名：钩子|架构|sleep 或 ipi|调用点。",
+  "签名": "set_memory_rw|riscv|sleep|调用点 kernel/power/snapshot.c:71 hibernate_restore_unprotect_page",
+  "关键资源": "架构钩子 set_memory_rw() 的 riscv 实现（调用点 kernel/power/snapshot.c:71 hibernate_restore_unprotect_page）",
+  "要观察的性质": "在调用点的上下文（原子/持锁）里调用它不会睡眠",
+  "不算失配的条件": "调用点实际不在原子上下文，或这种调用走不到睡眠路径",
+  "前两条边界证据": [
+   {
+    "build": "arm64",
+    "F": "kernel/power/snapshot.c:68 hibernate_restore_unprotect_page",
+    "line": 71,
+    "kind": "调用",
+    "iface": "set_memory_rw",
+    "bind": "arch/arm64/mm/pageattr.c:221",
+    "guards": [
+     "包住（then）：hibernate_restore_protection_active"
+    ],
+    "config": [
+     "defined(CONFIG_STRICT_KERNEL_RWX) && defined(CONFIG_ARCH_HAS_SET_MEMORY)"
+    ]
+   },
+   {
+    "build": "x86_64",
+    "F": "kernel/power/snapshot.c:68 hibernate_restore_unprotect_page",
+    "line": 71,
+    "kind": "调用",
+    "iface": "set_memory_rw",
+    "bind": "arch/x86/mm/pat/set_memory.c:2349",
+    "guards": [
+     "包住（then）：hibernate_restore_protection_active"
+    ],
+    "config": [
+     "defined(CONFIG_STRICT_KERNEL_RWX) && defined(CONFIG_ARCH_HAS_SET_MEMORY)"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B19",
+  "位置": "arch/mips/include/asm/pgtable-32.h:158",
+  "函数": "pfn_pte",
+  "架构": "mips",
+  "规则做了什么": "页表 / 交换项编码检查：在 21 个构建上逐位求值页表的构造、修改和判断接口，按多数构建归纳规律（例如“经过某修改接口后，某判断接口的结果为真”“某位在修改后保持或改变”“编码后再解码，字段原样读回”），报告偏离多数的构建。签名：EC|族|报告接口|规律（多数→本构建，或“截断:字段”）|观察接口|组合号|构建。",
+  "签名": "EC|PT|pfn_pte|截断:pfn|组合 36|构建 mips32xpa,mips64|多处定义",
+  "关键资源": "pfn_pte() 编码的 pfn 字段（构建 mips32xpa,mips64）",
+  "要观察的性质": "合法范围内的值编码后再解码能原样读回，不被截断",
+  "不算失配的条件": "该架构的合法取值本来就在编码宽度内",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "include/linux/mm.h:2679 mk_pte",
+    "line": 2681,
+    "kind": "调用",
+    "iface": "pfn_pte",
+    "bind": "arch/riscv/include/asm/pgtable.h:330",
+    "guards": [],
+    "config": [
+     "_LINUX_MM_H",
+     "CONFIG_MMU"
+    ]
+   },
+   {
+    "build": "riscv",
+    "F": "include/linux/mm.h:2694 folio_mk_pte",
+    "line": 2696,
+    "kind": "调用",
+    "iface": "pfn_pte",
+    "bind": "arch/riscv/include/asm/pgtable.h:330",
+    "guards": [],
+    "config": [
+     "_LINUX_MM_H",
+     "CONFIG_MMU"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B20",
+  "位置": "mm/pagewalk.c:169",
+  "函数": "walk_pmd_range",
+  "架构": "",
+  "规则做了什么": "公共函数把页表项交给只对 present 项有定义的架构接口（如 pte_pfn、pte_dirty、pmd_pfn），向前查同一个值上有没有 present 一类的判断，没有就报。签名：接口|实参。",
+  "签名": "pmd_leaf|*pmd",
+  "关键资源": "页表项 `*pmd`（交给 pmd_leaf()）",
+  "要观察的性质": "调用 pmd_leaf() 时该项是 present 项（pmd_leaf 只对 present 项有定义）",
+  "不算失配的条件": "调用前已确认 present，或这条路径上不可能出现非 present 项",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "mm/pagewalk.c:96 walk_pmd_range",
+    "line": 169,
+    "kind": "调用",
+    "iface": "pmd_leaf",
+    "bind": "arch/riscv/include/asm/pgtable.h:235",
+    "guards": [
+     "包住（else）：walk->vma",
+     "提前返回：err",
+     "提前返回：walk->action == ACTION_AGAIN",
+     "提前返回：walk->action == ACTION_CONTINUE"
+    ],
+    "config": []
+   },
+   {
+    "build": "arm64",
+    "F": "mm/pagewalk.c:96 walk_pmd_range",
+    "line": 169,
+    "kind": "调用",
+    "iface": "pmd_leaf",
+    "bind": "arch/arm64/include/asm/pgtable.h:784",
+    "guards": [
+     "包住（else）：walk->vma",
+     "提前返回：err",
+     "提前返回：walk->action == ACTION_AGAIN",
+     "提前返回：walk->action == ACTION_CONTINUE"
+    ],
+    "config": []
+   }
+  ]
+ },
+ {
+  "id": "B21",
+  "位置": "arch/riscv/include/asm/pgtable.h:780",
+  "函数": "pmd_mkinvalid",
+  "架构": "riscv",
+  "规则做了什么": "页表 / 交换项编码检查：在 21 个构建上逐位求值页表的构造、修改和判断接口，按多数构建归纳规律（例如“经过某修改接口后，某判断接口的结果为真”“某位在修改后保持或改变”“编码后再解码，字段原样读回”），报告偏离多数的构建。签名：EC|族|报告接口|规律（多数→本构建，或“截断:字段”）|观察接口|组合号|构建。",
+  "签名": "EC|PT|pmd_mkinvalid|true→false|pmd_leaf|组合 12|构建 riscv64",
+  "关键资源": "经 pmd_mkinvalid() 处理后的页表项（构建 riscv64）",
+  "要观察的性质": "观察 pmd_leaf() 的结果与多数架构一致（多数为 true，本构建为 false）",
+  "不算失配的条件": "差异属于架构允许的实现差异，公共代码不依赖这个值",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "fs/proc/task_mmu.c:1738 clear_soft_dirty_pmd",
+    "line": 1748,
+    "kind": "调用",
+    "iface": "pmdp_invalidate",
+    "bind": "mm/pgtable-generic.c:201",
+    "guards": [
+     "包住（then）：pmd_present(pmd)",
+     "提前返回：!pgtable_supports_soft_dirty()"
+    ],
+    "config": [
+     "CONFIG_PROC_PAGE_MONITOR",
+     "defined(CONFIG_TRANSPARENT_HUGEPAGE)"
+    ]
+   },
+   {
+    "build": "riscv",
+    "F": "mm/debug_vm_pgtable.c:1272 debug_vm_pgtable",
+    "line": 1331,
+    "kind": "调用",
+    "iface": "pmd_thp_tests",
+    "bind": "mm/debug_vm_pgtable.c:905",
+    "guards": [
+     "提前返回：ret"
+    ],
+    "config": []
+   }
+  ]
+ },
+ {
+  "id": "B22",
+  "位置": "mm/sparse-vmemmap.c:179",
+  "函数": "vmemmap_pte_populate",
+  "架构": "",
+  "规则做了什么": "TLB / 缓存刷新钩子检查。T2：公共函数改了内核页表（如 set_pte_at(&init_mm, …)），向上 8 层调用链里没有调用刷新钩子；T1a/T1c/R1：架构的刷新钩子对某段地址不生效，或与同架构其他钩子不一致；T3：flush_cache_page 的页框号参数或刷新范围可疑；T4：公共侧写页或装映射后没做缓存维护。",
+  "签名": "T2|set_pte_at(&init_mm)",
+  "关键资源": "内核页表的改动：set_pte_at(&init_mm)（建立、改动或释放内核映射）",
+  "要观察的性质": "改动后本函数或调用链（向上至多 8 层）调用了 TLB/缓存刷新钩子，使改动在需要刷新的架构上生效",
+  "不算失配的条件": "调用链上有刷新，或这项改动在被使用前已由其他机制保证生效（例如延迟统一刷新）",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "mm/sparse-vmemmap.c:151 vmemmap_pte_populate",
+    "line": 179,
+    "kind": "调用",
+    "iface": "set_ptes",
+    "bind": "arch/riscv/include/asm/pgtable.h:639",
+    "guards": [
+     "包住（then）：pte_none(ptep_get(pte))"
+    ],
+    "config": []
+   },
+   {
+    "build": "arm64",
+    "F": "mm/sparse-vmemmap.c:151 vmemmap_pte_populate",
+    "line": 179,
+    "kind": "调用",
+    "iface": "set_ptes",
+    "bind": "arch/arm64/include/asm/pgtable.h:1776",
+    "guards": [
+     "包住（then）：pte_none(ptep_get(pte))"
+    ],
+    "config": []
+   }
+  ]
+ },
+ {
+  "id": "B23",
+  "位置": "mm/swap_state.c:413",
+  "函数": "__swap_cache_alloc",
+  "架构": "",
+  "规则做了什么": "页大小派生阶数检查：对每种“架构 × 页大小”算出由页大小派生的阶数或大小（如 HPAGE_PMD_ORDER、PMD_ORDER），和页缓存的上限 MAX_PAGECACHE_ORDER 比较；在页缓存相关的公共函数里用到它，而本函数没出现与上限的比较时报出。签名是用到的宏。",
+  "签名": "SWAPFILE_CLUSTER",
+  "关键资源": "由页大小派生的阶数/大小 SWAPFILE_CLUSTER",
+  "要观察的性质": "在每种“架构 × 页大小”下都不超过页缓存上限 MAX_PAGECACHE_ORDER",
+  "不算失配的条件": "所有组合下都不超过上限，或使用前已和上限比较",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "mm/swap_state.c:409 __swap_cache_alloc",
+    "line": 422,
+    "kind": "常量",
+    "iface": "SWAPFILE_CLUSTER",
+    "bind": "PMD_SHIFT（arch/riscv/include/asm/pgtable-64.h:39）",
+    "guards": [],
+    "config": []
+   },
+   {
+    "build": "arm64",
+    "F": "mm/swap_state.c:409 __swap_cache_alloc",
+    "line": 422,
+    "kind": "常量",
+    "iface": "SWAPFILE_CLUSTER",
+    "bind": "PMD_SHIFT（arch/arm64/include/asm/pgtable-hwdef.h:55）",
+    "guards": [],
+    "config": []
+   }
+  ]
+ },
+ {
+  "id": "B24",
+  "位置": "mm/hugetlb_vmemmap.c:232",
+  "函数": "vmemmap_remap_pte",
+  "架构": "",
+  "规则做了什么": "TLB / 缓存刷新钩子检查。T2：公共函数改了内核页表（如 set_pte_at(&init_mm, …)），向上 8 层调用链里没有调用刷新钩子；T1a/T1c/R1：架构的刷新钩子对某段地址不生效，或与同架构其他钩子不一致；T3：flush_cache_page 的页框号参数或刷新范围可疑；T4：公共侧写页或装映射后没做缓存维护。",
+  "签名": "T2|set_pte_at(&init_mm)",
+  "关键资源": "内核页表的改动：set_pte_at(&init_mm)（建立、改动或释放内核映射）",
+  "要观察的性质": "改动后本函数或调用链（向上至多 8 层）调用了 TLB/缓存刷新钩子，使改动在需要刷新的架构上生效",
+  "不算失配的条件": "调用链上有刷新，或这项改动在被使用前已由其他机制保证生效（例如延迟统一刷新）",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "mm/hugetlb_vmemmap.c:201 vmemmap_remap_pte",
+    "line": 232,
+    "kind": "调用",
+    "iface": "set_ptes",
+    "bind": "arch/riscv/include/asm/pgtable.h:639",
+    "guards": [],
+    "config": []
+   },
+   {
+    "build": "x86_64",
+    "F": "mm/hugetlb_vmemmap.c:201 vmemmap_remap_pte",
+    "line": 232,
+    "kind": "调用",
+    "iface": "set_ptes",
+    "bind": "include/linux/pgtable.h:444",
+    "guards": [],
+    "config": []
+   }
+  ]
+ },
+ {
+  "id": "B25",
+  "位置": "kernel/power/snapshot.c:71",
+  "函数": "set_memory_rw",
+  "架构": "loongarch",
+  "规则做了什么": "公共代码里找原子区间和关中断区间（自旋锁、local_irq_save 等），沿调用链向下传播；再看各架构对被调用钩子的实现会不会睡眠，或发 IPI 并等待；只有少数架构的实现会这样时报出。签名：钩子|架构|sleep 或 ipi|调用点。",
+  "签名": "set_memory_rw|loongarch|sleep|调用点 kernel/power/snapshot.c:71 hibernate_restore_unprotect_page",
+  "关键资源": "架构钩子 set_memory_rw() 的 loongarch 实现（调用点 kernel/power/snapshot.c:71 hibernate_restore_unprotect_page）",
+  "要观察的性质": "在调用点的上下文（原子/持锁）里调用它不会睡眠",
+  "不算失配的条件": "调用点实际不在原子上下文，或这种调用走不到睡眠路径",
+  "前两条边界证据": [
+   {
+    "build": "arm64",
+    "F": "kernel/power/snapshot.c:68 hibernate_restore_unprotect_page",
+    "line": 71,
+    "kind": "调用",
+    "iface": "set_memory_rw",
+    "bind": "arch/arm64/mm/pageattr.c:221",
+    "guards": [
+     "包住（then）：hibernate_restore_protection_active"
+    ],
+    "config": [
+     "defined(CONFIG_STRICT_KERNEL_RWX) && defined(CONFIG_ARCH_HAS_SET_MEMORY)"
+    ]
+   },
+   {
+    "build": "x86_64",
+    "F": "kernel/power/snapshot.c:68 hibernate_restore_unprotect_page",
+    "line": 71,
+    "kind": "调用",
+    "iface": "set_memory_rw",
+    "bind": "arch/x86/mm/pat/set_memory.c:2349",
+    "guards": [
+     "包住（then）：hibernate_restore_protection_active"
+    ],
+    "config": [
+     "defined(CONFIG_STRICT_KERNEL_RWX) && defined(CONFIG_ARCH_HAS_SET_MEMORY)"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B26",
+  "位置": "mm/rmap.c:2625",
+  "函数": "try_to_migrate_one",
+  "架构": "",
+  "规则做了什么": "公共函数把页表项交给只对 present 项有定义的架构接口（如 pte_pfn、pte_dirty、pmd_pfn），向前查同一个值上有没有 present 一类的判断，没有就报。签名：接口|实参。",
+  "签名": "pte_dirty|*pvmw.pte",
+  "关键资源": "页表项 `*pvmw.pte`（交给 pte_dirty()）",
+  "要观察的性质": "调用 pte_dirty() 时该项是 present 项（pte_dirty 只对 present 项有定义）",
+  "不算失配的条件": "调用前已确认 present，或这条路径上不可能出现非 present 项",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "mm/rmap.c:2465 try_to_migrate_one",
+    "line": 2625,
+    "kind": "调用",
+    "iface": "pte_dirty",
+    "bind": "arch/riscv/include/asm/pgtable.h:390",
+    "guards": [
+     "包住（then）：folio_test_hugetlb(folio)",
+     "提前返回：!pvmw.pte"
+    ],
+    "config": []
+   },
+   {
+    "build": "arm64",
+    "F": "mm/rmap.c:2465 try_to_migrate_one",
+    "line": 2625,
+    "kind": "宏",
+    "iface": "pte_dirty",
+    "bind": "arch/arm64/include/asm/pgtable.h:176",
+    "guards": [],
+    "config": []
+   }
+  ]
+ },
+ {
+  "id": "B27",
+  "位置": "arch/powerpc/include/asm/nohash/32/pgtable.h:193",
+  "函数": "__swp_entry",
+  "架构": "powerpc",
+  "规则做了什么": "页表 / 交换项编码检查：在 21 个构建上逐位求值页表的构造、修改和判断接口，按多数构建归纳规律（例如“经过某修改接口后，某判断接口的结果为真”“某位在修改后保持或改变”“编码后再解码，字段原样读回”），报告偏离多数的构建。签名：EC|族|报告接口|规律（多数→本构建，或“截断:字段”）|观察接口|组合号|构建。",
+  "签名": "EC|SW|__swp_entry|截断:offset|组合 48|构建 ppc44x",
+  "关键资源": "__swp_entry() 编码的 offset 字段（构建 ppc44x）",
+  "要观察的性质": "合法范围内的值编码后再解码能原样读回，不被截断",
+  "不算失配的条件": "该架构的合法取值本来就在编码宽度内",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "include/linux/swapops.h:115 swp_entry_to_pte",
+    "line": 119,
+    "kind": "宏",
+    "iface": "__swp_entry",
+    "bind": "arch/riscv/include/asm/pgtable.h:1196",
+    "guards": [],
+    "config": [
+     "_LINUX_SWAPOPS_H",
+     "CONFIG_MMU"
+    ]
+   },
+   {
+    "build": "riscv",
+    "F": "include/linux/swapops.h:334 swp_entry_to_pmd",
+    "line": 338,
+    "kind": "宏",
+    "iface": "__swp_entry",
+    "bind": "arch/riscv/include/asm/pgtable.h:1196",
+    "guards": [],
+    "config": [
+     "_LINUX_SWAPOPS_H",
+     "CONFIG_MMU",
+     "CONFIG_ARCH_HAS_PMD_SOFTLEAVES"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B28",
+  "位置": "arch/x86/kernel/uprobes.c:1146",
+  "函数": "set_swbp",
+  "架构": "x86",
+  "规则做了什么": "__weak 默认实现和架构覆盖实现比较：默认实现会调用某个效果函数，某架构的覆盖实现只在条件成立时才调用它，或者提前返回跳过它。签名：WK|函数|架构|效果函数|形态|条件。",
+  "签名": "WK|set_swbp|x86|uprobe_write_opcode|early-return|should_optimize(auprobe)&&ret",
+  "关键资源": "弱定义 set_swbp() 默认实现的效果：调用 uprobe_write_opcode()",
+  "要观察的性质": "x86 的覆盖实现在所有路径上都完成这项效果（它在 `should_optimize(auprobe)&&ret` 时提前返回、跳过）",
+  "不算失配的条件": "条件不满足的情形在该架构上本就不需要这项效果",
+  "前两条边界证据": [
+   {
+    "build": "x86_64",
+    "F": "kernel/events/uprobes.c:1154 install_breakpoint",
+    "line": 1173,
+    "kind": "调用",
+    "iface": "set_swbp",
+    "bind": "arch/x86/kernel/uprobes.c:1134",
+    "guards": [
+     "提前返回：ret"
+    ],
+    "config": []
+   },
+   {
+    "build": "arm",
+    "F": "kernel/events/uprobes.c:1154 install_breakpoint",
+    "line": 1173,
+    "kind": "调用",
+    "iface": "set_swbp",
+    "bind": "arch/arm/probes/uprobes/core.c:29",
+    "guards": [
+     "提前返回：ret"
+    ],
+    "config": []
+   }
+  ]
+ },
+ {
+  "id": "B29",
+  "位置": "mm/vmscan.c:3679",
+  "函数": "walk_pmd_range_locked",
+  "架构": "",
+  "规则做了什么": "和“present 专用接口”检查类似，接口组更多：只对 present 项有定义的读接口和修改接口，以及只对交换格式项有定义的读接口和修改接口。dom 在调用处直接判断；lift 是某包装函数把形参直接交给这类接口，再到包装函数的调用处判断。签名：dom|接口|实参，或 lift|包装函数@形参号|接口|实参。",
+  "签名": "lift|pmdp_test_and_clear_young@2|pmd_mkold|*pmd+i",
+  "关键资源": "页表项 `*pmd+i`（经辅助函数 pmdp_test_and_clear_young() 第 3 个参数传入，pmdp_test_and_clear_young 内部对它调用 pmd_mkold()）",
+  "要观察的性质": "调用 pmd_mkold() 时该项是 present 项（修改接口，用在非 present 项上会把项改坏）",
+  "不算失配的条件": "调用前已确认是 present 项",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "mm/vmscan.c:3629 walk_pmd_range_locked",
+    "line": 3679,
+    "kind": "调用",
+    "iface": "pmdp_test_and_clear_young",
+    "bind": "arch/riscv/include/asm/pgtable.h:1020",
+    "guards": [
+     "包住（then）：!walk->force_scan && should_clear_pmd_young() &&\n\t\t\t    !mm_",
+     "包住（then）：!pmd_trans_huge(pmd[i])",
+     "提前返回：!pmd_present(pmd[i])",
+     "提前返回：*first == -1"
+    ],
+    "config": [
+     "CONFIG_LRU_GEN"
+    ]
+   },
+   {
+    "build": "arm64",
+    "F": "mm/vmscan.c:3629 walk_pmd_range_locked",
+    "line": 3679,
+    "kind": "调用",
+    "iface": "pmdp_test_and_clear_young",
+    "bind": "arch/arm64/include/asm/pgtable.h:1344",
+    "guards": [
+     "包住（then）：!walk->force_scan && should_clear_pmd_young() &&\n\t\t\t    !mm_",
+     "包住（then）：!pmd_trans_huge(pmd[i])",
+     "提前返回：!pmd_present(pmd[i])",
+     "提前返回：*first == -1"
+    ],
+    "config": [
+     "CONFIG_LRU_GEN"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "B30",
+  "位置": "mm/hugetlb_vmemmap.c:259",
+  "函数": "vmemmap_restore_pte",
+  "架构": "",
+  "规则做了什么": "TLB / 缓存刷新钩子检查。T2：公共函数改了内核页表（如 set_pte_at(&init_mm, …)），向上 8 层调用链里没有调用刷新钩子；T1a/T1c/R1：架构的刷新钩子对某段地址不生效，或与同架构其他钩子不一致；T3：flush_cache_page 的页框号参数或刷新范围可疑；T4：公共侧写页或装映射后没做缓存维护。",
+  "签名": "T2|set_pte_at(&init_mm)",
+  "关键资源": "内核页表的改动：set_pte_at(&init_mm)（建立、改动或释放内核映射）",
+  "要观察的性质": "改动后本函数或调用链（向上至多 8 层）调用了 TLB/缓存刷新钩子，使改动在需要刷新的架构上生效",
+  "不算失配的条件": "调用链上有刷新，或这项改动在被使用前已由其他机制保证生效（例如延迟统一刷新）",
+  "前两条边界证据": [
+   {
+    "build": "riscv",
+    "F": "mm/hugetlb_vmemmap.c:235 vmemmap_restore_pte",
+    "line": 259,
+    "kind": "调用",
+    "iface": "set_ptes",
+    "bind": "arch/riscv/include/asm/pgtable.h:639",
+    "guards": [
+     "提前返回：walk->vmemmap_tail && walk->vmemmap_tail != src"
+    ],
+    "config": []
+   },
+   {
+    "build": "x86_64",
+    "F": "mm/hugetlb_vmemmap.c:235 vmemmap_restore_pte",
+    "line": 259,
+    "kind": "调用",
+    "iface": "set_ptes",
+    "bind": "include/linux/pgtable.h:444",
+    "guards": [
+     "提前返回：walk->vmemmap_tail && walk->vmemmap_tail != src"
+    ],
+    "config": []
+   }
+  ]
+ }
+]

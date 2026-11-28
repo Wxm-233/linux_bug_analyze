@@ -1,0 +1,31 @@
+{
+ "reviewer": "Claude",
+ "note": "按 packets.md 顺序审，计时见 claude_times.txt（秒级，含工具往返）。审查时没有打开 lists.json。",
+ "items": [
+  {"qid": "Q01", "verdict": "完整待核线索", "seconds": 44,
+   "reason": "u64_stats_add(u64_stats_t *, unsigned long val)：32 位上 u64 的 duration 在实参处被截成低 32 位（约 4.29 秒取模）。__bpf_prog_run 在 32 位上也会走（解释器或 JIT，bpf_stats_enabled 打开时）；单次运行超过 2^32 ns 才会截断，例如可睡眠的 BPF_PROG_TYPE_SYSCALL 程序在 bpf_copy_from_user 上被 userfaultfd 卡住。后果只是 run_time_ns 统计偏小。trampoline 那一行 32 位没有实现，走不到。",
+   "input_domain": "32 位内核，CONFIG_BPF_SYSCALL，开 bpf 统计（sysctl kernel.bpf_stats_enabled=1 或 BPF_ENABLE_STATS），一次程序运行超过约 4.29 秒",
+   "builds": "32 位架构（arm、i386、ppc32 等）", "consumer": "include/linux/filter.h:775 __bpf_prog_run → bpf_prog_info.run_time_ns、fdinfo",
+   "consequence": "统计值少计 2^32 ns 的整数倍；无内存安全后果。需动态核实长时间运行路径是否真能走到",
+   "falsifier": "32 位上没有能让单次 __bpf_prog_run 超过 4.29 秒的合法程序类型"},
+  {"qid": "Q02", "verdict": "排除", "seconds": 5, "reason": "返回的是秒（ns >> 30），32 位 unsigned long 能放约 136 年，值域放得下"},
+  {"qid": "Q03", "verdict": "排除", "seconds": 20, "reason": "touch_pmd 只有两个调用者：gup.c follow_pmd_mask 在持锁后先查 pmd_present 和 pmd_leaf；memory.c __handle_mm_fault 先查 orig_pmd present，huge_pmd_set_accessed 在锁内再用 pmd_same 比较。调用者保证 present"},
+  {"qid": "Q04", "verdict": "排除", "seconds": 7, "reason": "elfcorebuf 是内核直接映射里的缓冲区，__pa(...) >> PAGE_SHIFT 是低端内存的页帧号，在任何 32 位架构上都放得下 unsigned long"},
+  {"qid": "Q05", "verdict": "排除", "seconds": 27, "reason": "loongarch set_memory_rw 对 addr < vm_map_base 直接返回 0；hibernate 传入的是 page_address() 的直接映射地址（DMW 窗口 0x9000…），小于 vm_map_base，走不到 mmap_write_lock。（另：swsusp_free 有一处调用在关中断的 resume_target_kernel 失败路径里，审 Q09 时才发现，见 Q09）"},
+  {"qid": "Q06", "verdict": "完整待核线索", "seconds": 52,
+   "reason": "rcu_do_batch 里 `long tlimit = local_clock() + rrn;`，rcu_do_batch_check_time(long count, long tlimit, …) 也用 long。32 位上 u64 的纳秒时间被截成 32 位有符号数，再和 u64 的 local_clock() 比较时符号扩展：低 32 位最高位为 0 时 tlimit 远小于 local_clock()，每处理 32 个回调就判超时退出；为 1 时变成 0xffffffff8…，永远不超时，时间上限失效。开机 2.1 秒后两种情况每约 2.1 秒交替。主线 65e4fd942f72 仍是 long。",
+   "input_domain": "任何 32 位内核，开机超过约 2.1 秒；softirq 或 rcuc 线程处理回调，且 bl > 100（就绪回调 ≥ 100<<rcu_divisor，默认约 12800 个）或开了 CONFIG_RCU_DOUBLE_CHECK_CB_TIME",
+   "builds": "32 位架构（unsigned long 为 32 位）", "consumer": "kernel/rcu/tree.c:2621 rcu_do_batch 和 rcu_do_batch_check_time（公共代码）",
+   "consequence": "回调批处理的时间上限一半时间每 32 个就截停（吞吐下降、回调积压），另一半时间完全失效（softirq 占用不受限）；可用 rcu:rcu_batch_end 跟踪点的 count 观察，64 位对照不应出现固定的 32",
+   "falsifier": "32 位上 local_clock() 被保证小于 2^31（不成立）；或调用方另有不依赖 tlimit 的同等上限"},
+  {"qid": "Q07", "verdict": "排除", "seconds": 14, "reason": "of_read_ulong 是有意截断（注释写明），调用者是 powerpc 时钟频率、64 位 pseries 的 fadump、size=1 的 xtensa 和 uio，值域都在范围内"},
+  {"qid": "Q08", "verdict": "排除", "seconds": 11, "reason": "1289 行的 HPAGE_PMD_NR 只用于 THP_SWPOUT_FALLBACK 事件计数的比较，不产生页缓存的阶数"},
+  {"qid": "Q09", "verdict": "完整待核线索", "seconds": 63,
+   "reason": "riscv set_memory_rw 对直接映射地址走 __set_memory，先 mmap_write_lock(&init_mm)。调用点 swsusp_free 有一处在 resume_target_kernel 里：local_irq_disable、syscore_suspend 之后 swsusp_arch_resume 失败时调用（hibernate.c:536），此时关中断、只剩一个 CPU。只有用 hibernate=protect_image 启动时 hibernate_restore_protection_active 才为真。锁无人竞争，一般不会真睡，但 might_sleep 会报“sleeping function called from invalid context”。以前 ctxeff 只审过同一调用点的 IPI 效果（理由“只剩一个 CPU”对睡眠不成立）。",
+   "input_domain": "riscv64，CONFIG_HIBERNATION + STRICT_KERNEL_RWX，启动参数 hibernate=protect_image，从休眠镜像恢复时 swsusp_arch_resume 失败（内存紧张）",
+   "builds": "riscv（loongarch 因直接映射提前返回而不受影响）", "consumer": "kernel/power/snapshot.c:1620 swsusp_free → :71 hibernate_restore_unprotect_page",
+   "consequence": "关中断上下文里取可睡眠的锁：DEBUG_ATOMIC_SLEEP 下报 BUG 告警；若需要拆大页映射还会 GFP_KERNEL 分配。触发要让架构恢复失败，复现难",
+   "falsifier": "riscv 的 swsusp_arch_resume 不会失败返回；或 protect_image 在 riscv 上不可用"},
+  {"qid": "Q10", "verdict": "排除", "seconds": 10, "reason": "mips 只在平台提供 free_init_pages_eva（EVA 映射）时改用平台自己的释放函数，这是合理的平台特例，init 段照样释放"}
+ ]
+}

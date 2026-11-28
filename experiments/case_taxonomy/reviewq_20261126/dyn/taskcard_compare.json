@@ -1,0 +1,21 @@
+{
+ "说明": "任务单 taskcard/00220.json（SHA fdee91b5…，taskcard3 于 2026-11-25 22:18 生成，本轮只复制、冻结，验证全部结束后才打开）与实际验证的逐字段对照。这是任务单的第一次独立检验（验证对象不在开发集的 10 个实验里）。打开到写完对照用时约 5 分钟。",
+ "实际验证": {
+  "触发配置": "TREE_RCU、SMP，32 位（unsigned long 为 32 位）；观察用 RCU_TRACE + EVENT_TRACING；启动参数 rcutree.blimit=1000",
+  "对照构建": "arm widearm2（32 位，测试）对 x86_64 wide2（64 位，对照）",
+  "前置状态": "就绪回调 ≥ 32 且 bl > 100（或开 RCU_DOUBLE_CHECK_CB_TIME）；开机超过约 2.1 秒，按 (local_clock+3ms) 低 32 位的符号分窗口",
+  "入口类别": "系统调用（creat/unlink 在 tmpfs 释放 inode → call_rcu 产生回调），回调在 RCU softirq（rcu_core_si → rcu_core → rcu_do_batch）里执行",
+  "观测点": "跟踪点 rcu:rcu_batch_start / rcu:rcu_batch_end 的 CBs-invoked（tree.c 里 rcu_do_batch 的 trace_rcu_batch_end）",
+  "平台需求": "QEMU virt（arm，cortex-a15，2 CPU）与 qemu-system-x86_64，TCG 即可"
+ },
+ "逐字段": [
+  {"字段": "触发配置", "任务单": "compile_configs = [TREE_RCU]；path_configs 列了 8 个（HOTPLUG_CPU、IO_URING、IO_WQ、KEXEC_CORE、PM_SLEEP_SMP、RCU_NOCB_CPU、SMP、TREE_RCU），debug_configs 为空", "结论": "部分对上", "说明": "TREE_RCU 对；没有写出决定性的“32 位构建”；观察所需的跟踪配置没有；path_configs 里多数属于错误的到达路径（CPU 热插拔、nocb）"},
+  {"字段": "对照构建", "任务单": "需人工；bindings 只有 powerpc 一个，bindings_differ=false", "结论": "未命中", "说明": "实际要的是 32 位对 64 位"},
+  {"字段": "前置状态", "任务单": "需人工", "结论": "未命中", "说明": ""},
+  {"字段": "前置状态入口", "任务单": "需人工", "结论": "未命中", "说明": ""},
+  {"字段": "入口类别", "任务单": "32 个入口（共 238 个，可达函数 1668 个）：系统调用 7 个，全部经 CPU 热插拔 → rcu_nocb_cb_kthread → nocb_cb_wait；sysfs/debugfs/procfs 回调 15 个；initcall 5 个；架构入口 5 个。第 24 条（debug_vm_pgtable）和第 28 条（x86_64_start_kernel）经 start_kernel → rcu_init → rcu_core_si → rcu_core → rcu_do_batch", "结论": "只覆盖消费路径，未命中触发入口", "说明": "第 24、28 条包含实际执行回调的 softirq 路径（rcu_core_si），但那是启动时注册软中断的路径，不是触发入口；实际的触发入口（产生大量回调的系统调用）不在列表里。列表长度 32/238，查找约 2 分钟"},
+  {"字段": "观测点", "任务单": "20 个，都是 WARN_ON_ONCE / BUG_ON / pr_err（rcu_do_batch 里 5 个，其余在热插拔、nocb、io_uring 路径上）", "结论": "未命中", "说明": "这个缺陷不触发任何断言，后果是批次大小异常；任务单没有列跟踪点。观测点生成只认断言类，对“行为偏差、不崩溃”的缺陷无效"},
+  {"字段": "平台需求", "任务单": "需人工", "结论": "未命中", "说明": ""}
+ ],
+ "汇总": "7 个字段：部分对上 1（触发配置），只覆盖消费路径 1（入口），未命中 5（其中 4 个任务单本身写“需人工”）。和开发集上的结果（观测点 10/11、前置状态入口 4/8、入口短表实质 7/10）相比明显差：开发集多是页表类缺陷，后果会触发 WARN/BUG；这次是 WT（类型宽度）引擎的行、后果是行为偏差，任务单的入口搜索走进了 nocb/热插拔这条错误的近路，观测点也只会找断言。"
+}

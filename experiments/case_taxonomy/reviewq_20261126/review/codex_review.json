@@ -1,0 +1,70 @@
+{
+  "reviewer": "Codex",
+  "items": [
+    {
+      "qid": "Q01",
+      "verdict": "完整待核线索",
+      "reason": "存在真实的窄化条件，但不能把累计运行时间超过 2^32 ns 当成触发证据。include/linux/filter.h:765、770、775 把单次执行的 u64 差值交给 unsigned long 参数；32 位实现 include/linux/u64_stats_sync.h:148、150 只累加截断后的实参。只有单次 duration >= 4294967296 ns 才丢高位，x86_64/PPC64 不存在这里的窄化。合法长执行有具体构造方向：特权程序可取得 bpf_loop（kernel/bpf/helpers.c:2124、2150），循环仅受迭代次数限制（kernel/bpf/bpf_iter.c:738、740、743），源码自测也包含嵌套循环（tools/testing/selftests/bpf/progs/bpf_loop.c:52、59、108）。但本次没有证明一个具体程序在 PPC32 上被接受并完成超过该阈值的单次执行，故保留待核，不把同簇 trampoline 子候选的 PPC32 可达性一并确认为事实。",
+      "input_domain": "管理员在支持 eBPF 的 PPC32 内核上加载 BPF_PROG_TYPE_SOCKET_FILTER 程序，使用有限的嵌套 bpf_loop，在回调中用 bpf_ktime_get_ns 检查约 5 秒截止时间；通过 BPF_ENABLE_STATS/BPF_STATS_RUN_TIME 启用统计并保持统计 fd 打开（kernel/bpf/syscall.c:6117、6123、6127），用一次本地套接字收包触发。套接字过滤器允许经 net/core/filter.c:8565、12390 取得基础 helper，运行经 net/core/filter.c:168 和 include/linux/filter.h:1057 到达候选。需要验证的关键是该具体程序的 PPC32 加载成功及单次 sched_clock 差值确实超过阈值。",
+      "builds": "待核目标为 CONFIG_PPC32=y、CONFIG_BPF_SYSCALL=y、CONFIG_NET=y，并启用支持子程序的 eBPF JIT 的构建；PPC32 的 helper/子程序调用代码见 arch/powerpc/net/bpf_jit_comp32.c:1162。PPC32 对应 CONFIG_32BIT（arch/powerpc/Kconfig:18）；包中没有给出实际 .config，不能据 powerpc 标签认定已有构建是 32 位。x86_64 和 PPC64 不受该参数截断影响；此结论只保留 __bpf_prog_run 路径。",
+      "consumer": "公共写入者为 include/linux/filter.h:775；实际公共读取者 kernel/bpf/syscall.c:2548、2552、2556 汇总 stats->nsecs，并在 :5154、5155 写入 BPF_OBJ_GET_INFO_BY_FD 的 info.run_time_ns；:2576、2585 还把它输出到程序 fdinfo。因此统计结果会传到用户空间，消费者不是假设出来的。",
+      "consequence": "待核步骤是对同一程序记录运行前后的 run_time_ns/run_cnt，并与候选两次 sched_clock 的差值对照；若单次差值恰为 5000000000 ns，32 位实参只能是 705032704，run_cnt 增加 1，run_time_ns 会少计 4294967296 ns。参数转换和少计公式可以静态复核；具体长程序的接受性、时长及读数尚未动态验证，不能报告为已复现。",
+      "falsifier": "若能证明 PPC32 上所有可达的合法单次执行（连同其间调度/中断时间）都严格小于 2^32 ns，则排除此窄化问题。若提出的嵌套循环程序在 PPC32 被拒绝，则当前复现输入域需要重建；若实测候选处 duration 已超过 2^32 ns，而 stats->nsecs 仍完整增加该 duration，则推翻上述截断链。"
+    },
+    {
+      "qid": "Q02",
+      "verdict": "排除",
+      "reason": "报告指定的 running_clock 实现位于 CONFIG_PPC_PSERIES 条件内（arch/powerpc/kernel/time.c:692、699），而 PPC_PSERIES 依赖 PPC64（arch/powerpc/platforms/pseries/Kconfig:2、3），该实际绑定中的 unsigned long 是 64 位。u64 >> 30 的结果最多 34 位，返回类型完全放得下。也不能仅由其他 32 位构建上可能截断就推出 watchdog 错误：公共消费者 kernel/watchdog.c:754、763、767 使用 time_after_eq/time_after，:768 使用同宽无符号差值；这些比较本来按 unsigned long 的环绕差值实现（include/linux/jiffies.h:123、143），没有本簇所需的实际错误消费证据。"
+    },
+    {
+      "qid": "Q03",
+      "verdict": "排除",
+      "reason": "局部函数没有守卫不等于调用链没有守卫。两个实际调用路径都保证项已 present 且受页表锁保护：GUP 的 follow_pmd_mask 在 mm/gup.c:920 加锁，:922 再查 pmd_present，:937 才调用 follow_huge_pmd，再经 :736、737 调用 touch_pmd；缺页路径在 mm/memory.c:6677 排除非 present 项，:6685 检查 huge PMD，:6698 加锁后调用 huge_pmd_set_accessed。后者还在 mm/huge_memory.c:2087 比较当前项与已验证的 orig_pmd，相同才在 :2090 调用 touch_pmd。因而 mm/huge_memory.c:1840 不会通过这些合法路径把迁移项、swap 项或空项改坏。"
+    },
+    {
+      "qid": "Q04",
+      "verdict": "排除",
+      "reason": "混淆了物理字节地址宽度与 PFN 宽度。fs/proc/vmcore.c:615 在传参前已经右移 PAGE_SHIFT，remap_pfn_range 的目标参数确为 unsigned long（include/linux/mm.h:4769、4770）。ARM LPAE 的合法物理地址上限为 40 位（arch/arm/include/asm/pgtable-3level.h:28），在 4 KiB 页下 PFN 也只需 28 位；非 LPAE 上限为 32 位（arch/arm/include/asm/pgtable-2level.h:78），更不会溢出。这里映射的还是当前内核用 __get_free_pages 分配的 elfcorebuf（fs/proc/vmcore.c:1244、1299），不是任意外部 u64 物理地址。x86_64 的 unsigned long 本身为 64 位。因此所有所列合法构建的这个 PFN 均放得下，u64 局部变量本身不是缺陷。"
+    },
+    {
+      "qid": "Q05",
+      "verdict": "排除",
+      "reason": "LoongArch 的适用配置前提不成立。arch/loongarch/Kconfig:28 选择了 ARCH_HAS_SET_MEMORY，但该架构没有选择 ARCH_HAS_STRICT_KERNEL_RWX；后者默认 n（arch/Kconfig:1595、1596），而 STRICT_KERNEL_RWX 明确依赖它（arch/Kconfig:1598、1600）。因此合法 LoongArch 构建不会满足 kernel/power/snapshot.c:42 的两个配置条件，实际采用 :78 的空 hibernate_restore_unprotect_page，不会从 :71 进入 arch/loongarch/mm/pageattr.c:153、158、120 的可睡眠后端。包内 arm64/x86_64 的调用证据不能证明这一 LoongArch 路径存在。"
+    },
+    {
+      "qid": "Q06",
+      "verdict": "确认",
+      "reason": "这是绝对时间被截成 32 位后又与完整 u64 比较的实质错误，不是有意的环绕计数。kernel/rcu/tree.c:2585 把 tlimit 定义为有符号 long，:2621 存入 local_clock()+rrn；include/linux/sched/clock.h:67、69 和 arch/powerpc/kernel/time.c:680、682 给出的时钟是完整的 64 位纳秒值。公共判定函数仍接收 long（kernel/rcu/tree.c:2558），在 :2566 直接执行 local_clock() >= tlimit，没有截成同宽后做环绕差值。正截断值会提前触发，负截断值转换到 u64 后接近 2^64，导致限时失效。即使开启 RCU_DOUBLE_CHECK_CB_TIME，:2564 的 jiffies 条件也仍须与 :2566 相与，不能补救。",
+      "input_domain": "正常内核代码或模块通过 call_rcu 排队大量合法回调，在普通 RCU softirq 中执行已过宽限期的回调即可到达；可用启动参数 rcutree.blimit=1000 固定进入 bl>100 分支（kernel/rcu/tree.c:420、430、2614、2616），保留默认 rcutree.rcu_resched_ns=3000000（:441、442）。运行几秒后就出现错误，不需要异常时钟、越权输入或超过数年的运行时间。RCU softirq 注册及批次调用见 :4966、2934、2919。",
+      "builds": "适用于使用 TREE_RCU 的 32 位内核；本簇可具体取 CONFIG_PPC32=y、CONFIG_SMP=y、CONFIG_TREE_RCU=y、CONFIG_PREEMPT_RT=n，回调未 offload 且走 RCU softirq。PPC32 选择 32BIT（arch/powerpc/Kconfig:18、20），SMP 默认选择 TREE_RCU（kernel/rcu/Kconfig:8、10）。RCU_DOUBLE_CHECK_CB_TIME 可开可关。PPC64 和 x86_64 不因该 long 发生 32 位截断；包未附 .config，不能把确认解释成已经在其 powerpc 构建上复现。",
+      "consumer": "实际公共消费者是 kernel/rcu/tree.c:2566 的截止时间比较；结果在 :2664、2665 直接决定是否退出 softirq 回调循环，在 :2676、2679 也控制 rcuc 回调批次结束及再次调度。:2686 的 rcu_batch_end 事件可观察批次数量。",
+      "consequence": "可独立代入复核：批次起点 local_clock=5000000000 ns、rrn=3000000 时，PPC32 的 tlimit 变为 708032704；若前 32 个回调总耗时不足 3 ms，:2566 仍为真，批次提前结束。起点为 3000000000 ns 时，tlimit=-1291967296，提升到 u64 后使时间比较为假，3 ms 时间上限失效，批次可能一直执行到数量上限。复核步骤是在所述配置以 blimit=1000 排队至少 1000 个回调，按上述时钟区间记录 tlimit、32 次检查和 rcu_batch_end；对短回调会出现过早的 32 回调批次，对负 tlimit 区间会丢失预期的时间限制。这些错误结果由现有类型和表达式直接决定，本次未执行动态实验。",
+      "falsifier": "在确实编入 tree.c、使用 PPC32 且 bl>100 的批次里，若观察到起点约 5 秒时 tlimit 仍完整保存约 5003000000，或者前 32 个回调不足 3 ms 时 :2566 实际为假，则推翻这里的类型转换及消费判断；若存在覆盖本循环的另一项独立 3 ms 检查，也须重新评估限时失效的后果。64 位构建表现正常不构成反例。"
+    },
+    {
+      "qid": "Q07",
+      "verdict": "排除",
+      "reason": "这是接口明确规定的行为。include/linux/of.h:244 指定要 unsigned long 结果，:247 更明确说明 unsigned long 小于 u64 时丢弃高位；需要完整 64 位结果的接口是 :236 的 of_read_number。仅把该包装器返回值的窄化当成类型违规，等于把其公开契约判成缺陷。该提交的实际调用可见 arch/powerpc/kernel/time.c:736、arch/powerpc/platforms/pseries/rtas-fadump.c:655、arch/xtensa/kernel/setup.c:201 和 drivers/uio/uio_fsl_elbc_gpcm.c:186；搜索没有找到 RISC-V 代码直接调用该函数，也没有给出需要完整高位却错误调用它的公共消费者。"
+    },
+    {
+      "qid": "Q08",
+      "verdict": "排除",
+      "reason": "候选位置没有按 HPAGE_PMD_NR 申请页缓存 folio。mm/vmscan.c:1289 只是把页数 nr_pages 与 PMD 页数比较，用于 :1290、1292 的 THP_SWPOUT_FALLBACK 统计；外层 :1260 已限定匿名且有交换后备的 folio，nr_pages 来自 :1109 的 folio_nr_pages。这既不是文件页缓存分配，也没有用该值索引受 MAX_PAGECACHE_ORDER 限制的数组。HPAGE_PMD_NR 是页数（include/linux/huge_mm.h:117、118），MAX_PAGECACHE_ORDER 是阶数且限制文件页缓存（include/linux/pagemap.h:376、387），二者不能直接比较数值。匿名 THP 支持范围单独按 PMD_ORDER 定义（include/linux/huge_mm.h:75、79），所以即使某种页大小下 PMD 阶数超过页缓存上限，也不能推出这里有缺陷。"
+    },
+    {
+      "qid": "Q09",
+      "verdict": "完整待核线索",
+      "reason": "RISC-V 上确有比包中局部调用更具体的危险路径：kernel/power/hibernate.c:508 关中断，:518 的 swsusp_arch_resume 失败后在 :536 调用 swsusp_free，直到 :544 才开中断；kernel/power/snapshot.c:1620 经 :70、71 调用 set_memory_rw。RISC-V 后端 arch/riscv/mm/pageattr.c:361、363 进入 :278 的 mmap_write_lock，并可能经 :316、118 拆分线性大映射时执行 alloc_page(GFP_KERNEL)。但不能只凭 rwsem 就断言实际睡眠：此时其他 CPU 已停，锁可能无争用；已保护的图像页在 set_memory_ro 阶段也可能早已完成拆分。需要验证失败清理遍历的元数据/临时页是否仍有未拆的大映射，以及分配或等待是否实际发生。",
+      "input_domain": "管理员用 hibernate=protect_image 启动支持休眠的 RISC-V 内核（kernel/power/hibernate.c:1424、1433、1435），加载与该内核匹配的正常休眠图像；snapshot_write_next 在 kernel/power/snapshot.c:2806 激活保护，在 :2827 保护图像页。恢复后期若 get_safe_page(GFP_ATOMIC) 为临时恢复页表分配失败，swsusp_arch_resume 可合法返回 -ENOMEM（arch/riscv/kernel/hibernate.c:364、365、372、373），进入关中断的释放路径。待核输入还应使至少一个待释放的未保护元数据/临时页位于未拆的线性大映射内；这些页也会由 get_image_page 标记给 swsusp_free（kernel/power/snapshot.c:188、203）。",
+      "builds": "主要待核目标为 CONFIG_RISCV=y、CONFIG_64BIT=y、CONFIG_MMU=y、CONFIG_HIBERNATION=y、CONFIG_SWAP=y、CONFIG_STRICT_KERNEL_RWX=y，启用 protect_image，线性映射保留 PMD/PUD 等大叶项。RISC-V 在 arch/riscv/Kconfig:52、53 选择所需 set_memory/严格权限能力，:1393 允许休眠。RV32 仍可能取得 rwsem，但本文涉及拆大映射的 GFP_KERNEL 路径受 arch/riscv/mm/pageattr.c:95 的 CONFIG_64BIT 限制，不把它与 RV64 的分配风险混为一谈。",
+      "consumer": "实际公共消费者是 kernel/power/snapshot.c:1620 的释放前解保护及紧接着 :1621 的 __free_page；其特殊上下文由 kernel/power/hibernate.c:508、536、544 决定。保护开关不是推测：kernel/power/snapshot.c:46、48 设置请求，:51、53 激活，:70 才决定是否调用架构钩子。正常的未启用保护路径不触发本线索。",
+      "consequence": "拟复核步骤：使用有效图像并启用 protect_image，在恢复后期受控触发临时页表的安全页分配失败，记录 swsusp_free 内各页的映射级别、IRQ 状态、set_memory_rw 分配分支和是否进入回收/等待。若关中断且设备、其他 CPU 尚未恢复时进入阻塞回收或锁等待，可能使错误恢复卡住；目前没有该运行证据，不能宣称已死锁。也不能保证打开 DEBUG_ATOMIC_SLEEP 就报警：该路径 system_state=SYSTEM_SUSPEND（kernel/power/hibernate.c:509），kernel/sched/core.c:9222 会抑制通常的 might_sleep 报警。",
+      "falsifier": "若可证明所有合法恢复失败清理中，init_mm 写锁必定无争用，且 swsusp_free 遍历的全部页（包括未保护的元数据和临时页）都已使用无需再拆分的映射，使后端没有任何实际阻塞/分配路径，则排除本线索。仅一次恢复成功或未见 might_sleep 报警不足以推翻；必须覆盖上述失败分支及其映射条件。"
+    },
+    {
+      "qid": "Q10",
+      "verdict": "排除",
+      "reason": "这是为 EVA 地址映射提供的等价平台实现，并非漏掉释放效果。arch/mips/mm/init.c:491 的注释明确解释 EVA 可使用不同虚实映射，:496、497 在回调存在时由平台释放 init 区；唯一实际赋值点 arch/mips/mti-malta/malta-memory.c:35、37 在 CONFIG_EVA 下设置 free_init_pages_eva_malta，该函数在 :29、30 把 __init 边界用 __pa_symbol 转成物理地址再交给 free_init_pages。后者在 arch/mips/mm/init.c:471、475、476 遍历对应 PFN、填毒并调用 free_reserved_page，完成默认实现所需的释放效果。非 EVA/无回调时仍走 :499 的 free_initmem_default；要求每条路径必须调用同一个默认函数名，误把实现手段当成公共效果。"
+    }
+  ]
+}
