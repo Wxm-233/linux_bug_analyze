@@ -222,3 +222,73 @@
 - **上游状态（2026-11-24 联网只读核对）**：主线 v7.4-rc4、linux-next、riscv 树 for-next/fixes、mm 各树都没修；lore 上没有报告或补丁。看来是首次发现。
 - **复核（2026-11-24，主线 65e4fd942f72，开 DEBUG_VM/DEBUG_VM_PGTABLE/PAGE_TABLE_CHECK）**：bad pud 3/3、崩溃 3/3、只读对照 0/3；修复后 0/3、数据读写正常，开机自检和页表检查无报错；x86_64 对照正常。修复后“PROT_NONE 改回可读写”会触发 `pudp_invalidate` 的 `VM_WARN_ON_ONCE(!pud_present)`，x86 主线同样触发，属另一处已有问题（只在 DEBUG_VM 下）。
 - **已报告（2026-11-24 16:05，作者本人用 git send-email 发出，返回 250）**：补丁《[PATCH] riscv: mm: make pud_leaf() only care about the leaf bits》，Message-ID 记在外层进度日志，基于主线 8d7fe9885c62。To：Paul Walmsley、Palmer Dabbelt、Albert Ou；Cc：Alexandre Ghiti、linux-riscv、linux-kernel、David Hildenbrand、linux-mm、stable。无 Assisted-by（用户决定）。等待维护者回复；进入 riscv 树或主线后记提交号。
+
+## B-2026-11-28-1：32 位内核上 RCU 回调批处理的时间上限失效：一半时间每批卡在 32 个，一半时间完全不限时（第 4 轮盲审线索、QEMU 确认）
+
+- **确认**：2026-11-28，用户确认（“RCU登记进 confirmed_bugs.md”）。动态确认是 2026-11-26 在 `reviewq_20261126/dyn/` 做的，判据在运行前写定。
+- **位置**：`kernel/rcu/tree.c`（`df2908090cda`，主线现在行号相同）：第 2585 行 `long tlimit = 0;`，第 2621 行 `tlimit = local_clock() + rrn;`，第 2558 行 `rcu_do_batch_check_time(long count, long tlimit, …)`，第 2566 行 `local_clock() >= tlimit`。
+- **问题**：`local_clock()` 返回 64 位纳秒数，32 位内核上 `long` 只有 32 位，`tlimit` 被截成 32 位有符号数，比较时又符号扩展回 64 位：
+  - 截断后的值最高位是 0 时，`tlimit` 是个很小的正数，第一次检查（每 32 个回调查一次）就判超时，这一批恰好处理 32 个就停；
+  - 最高位是 1 时，`tlimit` 扩展成接近 2^64，永远不超时，这一批只受数量上限 `blimit` 约束。
+  - 开机约 2.1 秒后，两种情况每 2.1 秒（2^31 纳秒）交替一次。
+- **架构**：所有 32 位内核（arm、i386、ppc32、mips32、riscv32 等）；64 位不受影响。v5.4 起（`cfcdef5e3046`《rcu: Allow rcu_do_batch() to dynamically adjust batch sizes》引入 `long tlimit`），2023 年 `fea1c1f01017`、`f51164a808b5` 改写这段时类型沿用至今。
+- **触发**：要走设置时间上限的分支：就绪回调数 `bl > 100`（默认要积压约 12800 个以上回调），或者开了 `RCU_DOUBLE_CHECK_CB_TIME`。大量 `call_rcu` 即可，例如 tmpfs 里成批建删文件。
+- **后果**：不崩溃，是行为错误。正窗口里回调处理被限死在每批 32 个，回调积压、吞吐下降；负窗口里软中断里的回调处理不受时间限制，3 ms 的上限（`rcutree.rcu_resched_ns`）形同虚设，可能拖长软中断延迟。实际的延迟和内存影响没有量化。
+- **证据**：`case_taxonomy/reviewq_20261126/dyn/`（plan.md 运行前写定判定规则，`result.json`）。QEMU TCG，2 CPU，`rcutree.blimit=1000`，16 轮在 tmpfs 建删 20000 个文件，用 `rcu:rcu_batch_start/end` 跟踪点记每批回调数：
+
+  | 构建 | 正窗口恰为 32 | 正窗口 >32 | 负窗口 >32 |
+  |---|---|---|---|
+  | arm（`widearm2`，32 位 LPAE） | 9168 | **0** | 379 |
+  | x86_64（`wide2`，对照） | 0 | 678 | 539 |
+
+  arm 的 22 个窗口严格交替；x86_64 的批次大小和窗口无关。
+- **怎么发现的**：九引擎主表第 220 行（WT 引擎：架构返回值流到窄化），第十次规划第 4 轮（`reviewq_20261126`）的聚簇盲审中，我和 Codex 都判为完整线索（Codex 判“确认”，我判“完整待核”），随后按预先写定的方案做了动态验证。按新三类属于**资源格式不匹配**（64 位的值存进 32 位变量）。冻结的任务单在这条上只对上 1/7 个字段。
+- **上游状态（2026-11-28 联网只读核对，见 `case_taxonomy/rcutl_20261128/README.md`）**：主线 torvalds/linux.git、linux-next、RCU 树（rcu/linux.git）的 `next` 和 `7.4-rcu-fixes` 分支里都还是 `long tlimit`；主线这个文件最近 12 个提交（到 2026-10-12）没有一个涉及 `tlimit`。**lore.kernel.org 这次有机器人检测（Anubis），没有检索邮件列表**，还不知道有没有人报过或发过补丁。
+- **未对外报告**。
+
+## B-2026-11-28-2：32 位 arm LPAE 上缩小 4GB 以上的 crashkernel 保留区，物理地址被截成 32 位，释放了错误的页（第十二次规划第 3 轮线索、QEMU 确认）
+
+- **确认**：2026-11-28，用户确认（“登记”）。动态确认是同一天在 `case_taxonomy/crashshrink_20261128/` 做的。判据在运行前写定；修订 1 写于结果之后，只把“Normal zone”改成“低端内存所在的 zone”，原因是这个 arm 构建的低端内存在 DMA zone，Normal 为空。两种读法都写在该目录的 README 里。
+- **位置**（`df2908090cda`，主线和 linux-next 相同）：
+  - `kernel/crash_core.c:469`，`__crash_shrink_memory()` 调用 `crash_free_reserved_phys_range(ram_res->start, ram_res->end)`；
+  - `include/linux/kexec.h:501`，通用版本 `static inline void crash_free_reserved_phys_range(unsigned long begin, unsigned long end)`，对每页调用 `free_reserved_page(boot_pfn_to_page(addr >> PAGE_SHIFT))`。
+- **问题**：`ram_res->start` 和 `end` 是 `resource_size_t`，LPAE 上是 64 位，而形参是 `unsigned long`，只有 32 位，高位被丢掉。arm64、powerpc、s390 都自己重写了这个函数，**arm 没有**，用的是通用版本。
+- **架构**：32 位 arm，开 `ARM_LPAE`，并且 4GB 以上有内存。原则上，任何 `phys_addr_t` 是 64 位、`unsigned long` 是 32 位、又没有覆盖这个函数的架构都一样（例如 i386 PAE），但只在 arm 上验证过。通用版本来自 2011 年的 `c0bb9e45f3a7`（v2.6.39），后来只做过拆文件、去掉 weak 之类的重构。
+- **触发**：
+  1. crashkernel 保留区位于 4GB 以上：
+     - 显式写 `crashkernel=size@offset` 时，`arch/arm/kernel/setup.c` 对位置没有任何限制；
+     - 自动放置时，上限是 `min(idmap_to_phys(0xffffffff), 低端内存物理上限)`，这只在 Keystone 这类有启动别名的平台上超过 4GB；
+  2. 没有加载 crash 内核时，root 往 `/sys/kernel/kexec_crash_size` 写入一个更小的值。
+- **后果**：
+  - 4GB 以上本该释放的保留页一直留着，相当于泄漏；
+  - 低端内存里另外一批、本来不属于保留区的页，被 `free_reserved_page` 强行置为空闲，所在 zone 的 managed 计数也被算多了；
+  - 这些页如果正在使用，会被重复分配，造成内存损坏。这次没有查那些页原来的状态，运行中也没有出现报错，**实际损坏没有验证**。
+- **证据**：`case_taxonomy/crashshrink_20261128/`（`criteria.md`、`criteria_amendment1.md`、`result.json`、`logs/`）。QEMU，复用 kbuild 镜像，没有新构建；两边都是 `-m 6G`，保留 64MB @ 0x1_5000_0000，然后往 `kexec_crash_size` 写 0：
+
+  | 构建 | 保留区所在 zone 的 managed | 低端内存 zone 的 managed | meminfo |
+  |---|---|---|---|
+  | arm（`widearm2`，加 `mem=1G@0x40000000 mem=512M@0x140000000`） | **HighMem 180224 → 180224（不变）** | **DMA 167058 → 183442（+16384 页 = 64MB）** | `LowTotal` +64MB，`HighTotal` 不变 |
+  | x86_64（`wide2`，对照） | Normal 742130 → 758514（+16384） | DMA、DMA32 不变 | `MemTotal` +64MB |
+
+  两边的 `/proc/iomem` 都显示保留区已经变回 `System RAM`，都没有报错，正常关机。
+- **怎么发现的**：
+  - 第十二次规划第 3 轮（`case_taxonomy/widthscan_20261128`）从 arm 的全树边界记录自动找下行实参截断，这一条是 9 个新候选里的第 5 个；
+  - 盲审时我判“可能”，Codex 判“说不清”，因为附的材料里没有 arm `setup.c` 的 crashkernel 放置代码；
+  - 随后按预先写定的方案做了动态验证。
+
+  按新三类属于**资源格式不匹配**（下行：64 位物理地址传进 32 位形参）。
+- **相关问题（没有验证，不算进本条）**：在有启动别名的平台上（Keystone，`arch_phys_to_idmap_offset` ≠ 0），arm 的 `boot_pfn_to_page()` 期待的是别名下的页帧号，而通用函数传进去的是真实物理地址，所以即使不截断也会算错页。QEMU 模拟不了 Keystone 的别名。
+- **上游状态（2026-11-28 只读核对）**：
+  - 本地主线 `65e4fd942f72` 没改；
+  - linux-next 用内置浏览器只读打开 git.kernel.org 的 plain 文件：`include/linux/kexec.h` 的通用版本、`kernel/crash_core.c:469` 都没变，`arch/arm/include/asm/kexec.h` 没有覆盖这个函数；
+  - **lore（2026-11-28 由用户在浏览器窗格里通过 Anubis 检测后，我只读检索）**：
+    - 没找到有人报过或修过这个截断；
+    - 搜 `crash_free_reserved_phys_range` 共约 560 条，标题里没有相关的；
+    - 搜 `crash_free_reserved_phys_range AND phys_addr_t` 共 94 条，没有相关的；
+    - 搜 `crash_free_reserved_phys_range AND LPAE`，0 条；
+    - 搜 `kexec_crash_size AND LPAE` 共 30 条、`crash_shrink_memory AND highmem` 共 34 条，都没有相关的；
+    - 2025-11 Sourabh Jain 的《crash: fix crashkernel resource shrink》修的是另一个问题：高、低两块保留区时改错了资源对象。df 已包含这个修复。
+  - **来历**：
+    - 2016 年 Russell King 的 Keystone2 kexec 系列（《kexec: allow architectures to override boot mapping》）把这个函数里的 `pfn_to_page` 改成了 `boot_pfn_to_page`，“相关问题”里的真实地址和别名地址错位就是从这里开始的。当时 Baoquan He 的回复只讨论了命名；
+    - 同一系列里，Russell King 为 LPAE 把 `paddr_vmcoreinfo_note()` 改成了返回 `phys_addr_t`，但没有改这个函数的 `unsigned long` 形参。
+- **未对外报告**。

@@ -1,0 +1,193 @@
+[
+ {
+  "id": "D002",
+  "构建": "powerpc",
+  "架构实现": "pmdp_set_access_flags（arch/powerpc/mm/book3s64/pgtable.c:59）",
+  "架构侧的检查": "第 64 行 WARN_ON(!pmd_trans_huge(*pmdp))",
+  "架构实现源码": "   54   * fault path when we don't hit any of the major fault cases, ie, a minor\n   55   * update of _PAGE_ACCESSED, _PAGE_DIRTY, etc... The generic code will have\n   56   * handled those two for us, we additionally deal with missing execute\n   57   * permission here on some processors\n   58   */\n   59  int pmdp_set_access_flags(struct vm_area_struct *vma, unsigned long address,\n   60  \t\t\t  pmd_t *pmdp, pmd_t entry, int dirty)\n   61  {\n   62  \tint changed;\n   63  #ifdef CONFIG_DEBUG_VM\n   64  \tWARN_ON(!pmd_trans_huge(*pmdp));\n   65  \tassert_spin_locked(pmd_lockptr(vma->vm_mm, pmdp));\n   66  #endif\n   67  \tchanged = !pmd_same(*(pmdp), entry);",
+  "公共调用点": "mm/huge_memory.c:2205，在 do_huge_pmd_wp_page() 里（直接）",
+  "实参": {
+   "pmdp": "vmf->pmd"
+  },
+  "公共调用点源码": " 2191  \t\tfolio_free_swap(folio);\n 2192  \tif (folio_ref_count(folio) == 1) {\n 2193  \t\tpmd_t entry;\n 2194  \n 2195  \t\tfolio_move_anon_rmap(folio, vma);\n 2196  \t\tSetPageAnonExclusive(page);\n 2197  \t\tfolio_unlock(folio);\n 2198  reuse:\n 2199  \t\tif (unlikely(unshare)) {\n 2200  \t\t\tspin_unlock(vmf->ptl);\n 2201  \t\t\treturn 0;\n 2202  \t\t}\n 2203  \t\tentry = pmd_mkyoung(orig_pmd);\n 2204  \t\tentry = maybe_pmd_mkwrite(pmd_mkdirty(entry), vma);\n 2205  \t\tif (pmdp_set_access_flags(vma, haddr, vmf->pmd, entry, 1))\n 2206  \t\t\tupdate_mmu_cache_pmd(vma, vmf->address, vmf->pmd);\n 2207  \t\tspin_unlock(vmf->ptl);\n 2208  \t\treturn 0;\n 2209  \t}",
+  "调用点前的守卫": [
+   "包住（then）：folio_ref_count(folio) == 1",
+   "提前返回：is_huge_zero_pmd(orig_pmd)",
+   "提前返回：unlikely(!pmd_same(*vmf->pmd, orig_pmd))",
+   "提前返回：PageAnonExclusive(page)",
+   "提前返回：PageAnonExclusive(page)",
+   "提前返回：folio_ref_count(folio) >\n\t\t\t1 + folio_test_swapcache(folio) * folio_nr_pages(folio)"
+  ],
+  "为什么报出": "`*vmf->pmd` 直接读自页表，可能处于任何状态（代理）",
+  "在现有主表里": false
+ },
+ {
+  "id": "D003",
+  "构建": "powerpc",
+  "架构实现": "set_pud_at（arch/powerpc/mm/book3s64/pgtable.c:133）",
+  "架构侧的检查": "第 144 行 WARN_ON(!(pud_leaf(pud)))",
+  "架构实现源码": "  134  \t\tpud_t *pudp, pud_t pud)\n  135  {\n  136  #ifdef CONFIG_DEBUG_VM\n  137  \t/*\n  138  \t * Make sure hardware valid bit is not set. We don't do\n  139  \t * tlb flush for this update.\n  140  \t */\n  141  \n  142  \tWARN_ON(pte_hw_valid(pud_pte(*pudp)));\n  143  \tassert_spin_locked(pud_lockptr(mm, pudp));\n  144  \tWARN_ON(!(pud_leaf(pud)));\n  145  #endif\n  146  \ttrace_hugepage_set_pud(addr, pud_val(pud));\n  147  \tpage_table_check_pud_set(mm, addr, pudp, pud);",
+  "公共调用点": "mm/mremap.c:519，在 move_huge_pud() 里（直接）",
+  "实参": {
+   "pud": "pud"
+  },
+  "公共调用点源码": "  505  \t */\n  506  \told_ptl = pud_lock(mm, old_pud);\n  507  \tnew_ptl = pud_lockptr(mm, new_pud);\n  508  \tif (new_ptl != old_ptl)\n  509  \t\tspin_lock_nested(new_ptl, SINGLE_DEPTH_NESTING);\n  510  \n  511  \t/* Clear the pud */\n  512  \tpud = *old_pud;\n  513  \tpud_clear(old_pud);\n  514  \n  515  \tVM_BUG_ON(!pud_none(*new_pud));\n  516  \n  517  \t/* Set the new pud */\n  518  \t/* mark soft_ditry when we add pud level soft dirty support */\n  519  \tset_pud_at(mm, pmc->new_addr, new_pud, pud);\n  520  \tflush_pud_tlb_range(vma, pmc->old_addr, pmc->old_addr + HPAGE_PUD_SIZE);\n  521  \tif (new_ptl != old_ptl)\n  522  \t\tspin_unlock(new_ptl);\n  523  \tspin_unlock(old_ptl);",
+  "调用点前的守卫": [
+   "提前返回：WARN_ON_ONCE(!pud_none(*new_pud))"
+  ],
+  "为什么报出": "`pud` 在调用点之前最近一次赋自页表读取（`*old_pud`），可能处于任何状态（代理）",
+  "在现有主表里": false
+ },
+ {
+  "id": "D004",
+  "构建": "powerpc",
+  "架构实现": "pmd_page（arch/powerpc/mm/pgtable_64.c:126）",
+  "架构侧的检查": "第 135 行 VM_WARN_ON(!pmd_leaf(pmd))",
+  "架构实现源码": "  125   */\n  126  struct page *pmd_page(pmd_t pmd)\n  127  {\n  128  \tif (pmd_leaf(pmd)) {\n  129  \t\t/*\n  130  \t\t * vmalloc_to_page may be called on any vmap address (not only\n  131  \t\t * vmalloc), and it uses pmd_page() etc., when huge vmap is\n  132  \t\t * enabled so these checks can't be used.\n  133  \t\t */\n  134  \t\tif (!IS_ENABLED(CONFIG_HAVE_ARCH_HUGE_VMAP))\n  135  \t\t\tVM_WARN_ON(!pmd_leaf(pmd));\n  136  \t\treturn pte_page(pmd_pte(pmd));\n  137  \t}\n  138  \treturn virt_to_page(pmd_page_vaddr(pmd));",
+  "公共调用点": "fs/proc/task_mmu.c:2109，在 pagemap_pmd_range_thp() 里（直接）",
+  "实参": {
+   "pmd": "pmd"
+  },
+  "公共调用点源码": " 2095  \tunsigned int idx = (addr & ~PMD_MASK) >> PAGE_SHIFT;\n 2096  \tu64 flags = 0, frame = 0;\n 2097  \tpmd_t pmd = *pmdp;\n 2098  \tstruct page *page = NULL;\n 2099  \tstruct folio *folio = NULL;\n 2100  \tint err = 0;\n 2101  \n 2102  \tif (vma->vm_flags & VM_SOFTDIRTY)\n 2103  \t\tflags |= PM_SOFT_DIRTY;\n 2104  \n 2105  \tif (pmd_none(pmd))\n 2106  \t\tgoto populate_pagemap;\n 2107  \n 2108  \tif (pmd_present(pmd)) {\n 2109  \t\tpage = pmd_page(pmd);\n 2110  \n 2111  \t\tflags |= PM_PRESENT;\n 2112  \t\tif (pmd_soft_dirty(pmd))\n 2113  \t\t\tflags |= PM_SOFT_DIRTY;",
+  "调用点前的守卫": [
+   "包住（then）：pmd_present(pmd)",
+   "提前返回：pmd_none(pmd)"
+  ],
+  "为什么报出": "`pmd` 在调用点之前最近一次赋自页表读取（`*pmdp`），可能处于任何状态（代理）",
+  "在现有主表里": false
+ },
+ {
+  "id": "D005",
+  "构建": "powerpc",
+  "架构实现": "pmd_page（arch/powerpc/mm/pgtable_64.c:126）",
+  "架构侧的检查": "第 135 行 VM_WARN_ON(!pmd_leaf(pmd))",
+  "架构实现源码": "  125   */\n  126  struct page *pmd_page(pmd_t pmd)\n  127  {\n  128  \tif (pmd_leaf(pmd)) {\n  129  \t\t/*\n  130  \t\t * vmalloc_to_page may be called on any vmap address (not only\n  131  \t\t * vmalloc), and it uses pmd_page() etc., when huge vmap is\n  132  \t\t * enabled so these checks can't be used.\n  133  \t\t */\n  134  \t\tif (!IS_ENABLED(CONFIG_HAVE_ARCH_HUGE_VMAP))\n  135  \t\t\tVM_WARN_ON(!pmd_leaf(pmd));\n  136  \t\treturn pte_page(pmd_pte(pmd));\n  137  \t}\n  138  \treturn virt_to_page(pmd_page_vaddr(pmd));",
+  "公共调用点": "mm/gup.c:713，在 follow_huge_pmd() 里（直接）",
+  "实参": {
+   "pmd": "pmdval"
+  },
+  "公共调用点源码": "  699  }\n  700  \n  701  static struct page *follow_huge_pmd(struct vm_area_struct *vma,\n  702  \t\t\t\t    unsigned long addr, pmd_t *pmd,\n  703  \t\t\t\t    unsigned int flags,\n  704  \t\t\t\t    unsigned long *page_mask)\n  705  {\n  706  \tstruct mm_struct *mm = vma->vm_mm;\n  707  \tpmd_t pmdval = *pmd;\n  708  \tstruct page *page;\n  709  \tint ret;\n  710  \n  711  \tassert_spin_locked(pmd_lockptr(mm, pmd));\n  712  \n  713  \tpage = pmd_page(pmdval);\n  714  \tif ((flags & FOLL_WRITE) &&\n  715  \t    !can_follow_write_pmd(pmdval, page, vma, flags))\n  716  \t\treturn NULL;\n  717  ",
+  "调用点前的守卫": [],
+  "为什么报出": "`pmdval` 在调用点之前最近一次赋自页表读取（`*pmd`），可能处于任何状态（代理）",
+  "在现有主表里": true
+ },
+ {
+  "id": "D006",
+  "构建": "powerpc",
+  "架构实现": "pmd_page（arch/powerpc/mm/pgtable_64.c:126）",
+  "架构侧的检查": "第 135 行 VM_WARN_ON(!pmd_leaf(pmd))",
+  "架构实现源码": "  125   */\n  126  struct page *pmd_page(pmd_t pmd)\n  127  {\n  128  \tif (pmd_leaf(pmd)) {\n  129  \t\t/*\n  130  \t\t * vmalloc_to_page may be called on any vmap address (not only\n  131  \t\t * vmalloc), and it uses pmd_page() etc., when huge vmap is\n  132  \t\t * enabled so these checks can't be used.\n  133  \t\t */\n  134  \t\tif (!IS_ENABLED(CONFIG_HAVE_ARCH_HUGE_VMAP))\n  135  \t\t\tVM_WARN_ON(!pmd_leaf(pmd));\n  136  \t\treturn pte_page(pmd_pte(pmd));\n  137  \t}\n  138  \treturn virt_to_page(pmd_page_vaddr(pmd));",
+  "公共调用点": "mm/huge_memory.c:1980，在 copy_huge_pmd() 里（直接）",
+  "实参": {
+   "pmd": "pmd"
+  },
+  "公共调用点源码": " 1966  \t * When page table lock is held, the huge zero pmd should not be\n 1967  \t * under splitting since we don't split the page itself, only pmd to\n 1968  \t * a page table.\n 1969  \t */\n 1970  \tif (is_huge_zero_pmd(pmd)) {\n 1971  \t\t/*\n 1972  \t\t * mm_get_huge_zero_folio() will never allocate a new\n 1973  \t\t * folio here, since we already have a zero page to\n 1974  \t\t * copy. It just takes a reference.\n 1975  \t\t */\n 1976  \t\tmm_get_huge_zero_folio(dst_mm);\n 1977  \t\tgoto out_zero_page;\n 1978  \t}\n 1979  \n 1980  \tsrc_page = pmd_page(pmd);\n 1981  \tVM_BUG_ON_PAGE(!PageHead(src_page), src_page);\n 1982  \tsrc_folio = page_folio(src_page);\n 1983  \n 1984  \tfolio_get(src_folio);",
+  "调用点前的守卫": [
+   "提前返回：!vma_is_anonymous(dst_vma)",
+   "提前返回：unlikely(!pgtable)",
+   "提前返回：unlikely(thp_migration_supported() &&\n\t\t     pmd_is_valid_softleaf(pmd))",
+   "提前返回：unlikely(!pmd_trans_huge(pmd))",
+   "提前返回：is_huge_zero_pmd(pmd)"
+  ],
+  "为什么报出": "`pmd` 在调用点之前最近一次赋自页表读取（`*src_pmd`），可能处于任何状态（代理）",
+  "在现有主表里": true
+ },
+ {
+  "id": "D007",
+  "构建": "powerpc",
+  "架构实现": "pmd_page（arch/powerpc/mm/pgtable_64.c:126）",
+  "架构侧的检查": "第 135 行 VM_WARN_ON(!pmd_leaf(pmd))",
+  "架构实现源码": "  125   */\n  126  struct page *pmd_page(pmd_t pmd)\n  127  {\n  128  \tif (pmd_leaf(pmd)) {\n  129  \t\t/*\n  130  \t\t * vmalloc_to_page may be called on any vmap address (not only\n  131  \t\t * vmalloc), and it uses pmd_page() etc., when huge vmap is\n  132  \t\t * enabled so these checks can't be used.\n  133  \t\t */\n  134  \t\tif (!IS_ENABLED(CONFIG_HAVE_ARCH_HUGE_VMAP))\n  135  \t\t\tVM_WARN_ON(!pmd_leaf(pmd));\n  136  \t\treturn pte_page(pmd_pte(pmd));\n  137  \t}\n  138  \treturn virt_to_page(pmd_page_vaddr(pmd));",
+  "公共调用点": "mm/huge_memory.c:2883，在 move_pages_huge_pmd() 里（直接）",
+  "实参": {
+   "pmd": "src_pmdval"
+  },
+  "公共调用点源码": " 2869  \t    WARN_ON_ONCE(dst_addr & ~HPAGE_PMD_MASK)) {\n 2870  \t\tspin_unlock(src_ptl);\n 2871  \t\treturn -EINVAL;\n 2872  \t}\n 2873  \n 2874  \tif (!pmd_trans_huge(src_pmdval)) {\n 2875  \t\tspin_unlock(src_ptl);\n 2876  \t\tif (pmd_is_migration_entry(src_pmdval)) {\n 2877  \t\t\tpmd_migration_entry_wait(mm, src_pmd);\n 2878  \t\t\treturn -EAGAIN;\n 2879  \t\t}\n 2880  \t\treturn -ENOENT;\n 2881  \t}\n 2882  \n 2883  \tsrc_page = pmd_page(src_pmdval);\n 2884  \n 2885  \tif (!is_huge_zero_pmd(src_pmdval)) {\n 2886  \t\tif (unlikely(!PageAnonExclusive(src_page))) {\n 2887  \t\t\tspin_unlock(src_ptl);",
+  "调用点前的守卫": [
+   "提前返回：WARN_ON_ONCE(!pmd_none(dst_pmdval)) || WARN_ON_ONCE(src_addr & ~HPAGE_PMD_MASK) ||\n\t    WARN_ON_ONCE",
+   "提前返回：!pmd_trans_huge(src_pmdval)"
+  ],
+  "为什么报出": "`src_pmdval` 在调用点之前最近一次赋自页表读取（`*src_pmd`），可能处于任何状态（代理）",
+  "在现有主表里": false
+ },
+ {
+  "id": "D008",
+  "构建": "riscv",
+  "架构实现": "pmdp_collapse_flush（arch/riscv/mm/pgtable.c:138）",
+  "架构侧的检查": "第 144 行 VM_BUG_ON(pmd_trans_huge(pmdp_get(pmdp)))",
+  "架构实现源码": "  134  }\n  135  \n  136  #endif /* CONFIG_HAVE_ARCH_HUGE_VMAP */\n  137  #ifdef CONFIG_TRANSPARENT_HUGEPAGE\n  138  pmd_t pmdp_collapse_flush(struct vm_area_struct *vma,\n  139  \t\t\t\t\tunsigned long address, pmd_t *pmdp)\n  140  {\n  141  \tpmd_t pmd = pmdp_huge_get_and_clear(vma->vm_mm, address, pmdp);\n  142  \n  143  \tVM_BUG_ON(address & ~HPAGE_PMD_MASK);\n  144  \tVM_BUG_ON(pmd_trans_huge(pmdp_get(pmdp)));\n  145  \t/*\n  146  \t * When leaf PTE entries (regular pages) are collapsed into a leaf\n  147  \t * PMD entry (huge page), a valid non-leaf PTE is converted into a",
+  "公共调用点": "mm/khugepaged.c:1382，在 collapse_huge_page() 里（直接）",
+  "实参": {
+   "pmdp": "pmd"
+  },
+  "公共调用点源码": " 1368  \t */\n 1369  \tmmu_notifier_range_init(&range, MMU_NOTIFY_CLEAR, 0, mm, start_addr,\n 1370  \t\t\t\tend_addr);\n 1371  \tmmu_notifier_invalidate_range_start(&range);\n 1372  \n 1373  \tpmd_ptl = pmd_lock(mm, pmd); /* probably unnecessary */\n 1374  \t/*\n 1375  \t * This removes any huge TLB entry from the CPU so we won't allow\n 1376  \t * huge and small TLB entries for the same virtual address to\n 1377  \t * avoid the risk of CPU bugs in that area.\n 1378  \t *\n 1379  \t * Parallel GUP-fast is fine since GUP-fast will back off when\n 1380  \t * it detects PMD is changed.\n 1381  \t */\n 1382  \t_pmd = pmdp_collapse_flush(vma, pmd_addr, pmd);\n 1383  \tspin_unlock(pmd_ptl);\n 1384  \tmmu_notifier_invalidate_range_end(&range);\n 1385  \ttlb_remove_table_sync_one();\n 1386  ",
+  "调用点前的守卫": [
+   "提前返回：folio_memcg_alloc_deferred(folio)",
+   "提前返回：result != SCAN_SUCCEED"
+  ],
+  "为什么报出": "`pmdp_get(pmd)` 直接读自页表，可能处于任何状态（代理）",
+  "在现有主表里": false
+ },
+ {
+  "id": "D009",
+  "构建": "riscv",
+  "架构实现": "pmdp_collapse_flush（arch/riscv/mm/pgtable.c:138）",
+  "架构侧的检查": "第 144 行 VM_BUG_ON(pmd_trans_huge(pmdp_get(pmdp)))",
+  "架构实现源码": "  134  }\n  135  \n  136  #endif /* CONFIG_HAVE_ARCH_HUGE_VMAP */\n  137  #ifdef CONFIG_TRANSPARENT_HUGEPAGE\n  138  pmd_t pmdp_collapse_flush(struct vm_area_struct *vma,\n  139  \t\t\t\t\tunsigned long address, pmd_t *pmdp)\n  140  {\n  141  \tpmd_t pmd = pmdp_huge_get_and_clear(vma->vm_mm, address, pmdp);\n  142  \n  143  \tVM_BUG_ON(address & ~HPAGE_PMD_MASK);\n  144  \tVM_BUG_ON(pmd_trans_huge(pmdp_get(pmdp)));\n  145  \t/*\n  146  \t * When leaf PTE entries (regular pages) are collapsed into a leaf\n  147  \t * PMD entry (huge page), a valid non-leaf PTE is converted into a",
+  "公共调用点": "mm/khugepaged.c:2040，在 try_collapse_pte_mapped_thp() 里（直接）",
+  "实参": {
+   "pmdp": "pmd"
+  },
+  "公共调用点源码": " 2026  \t\tadd_mm_counter(mm, mm_counter_file(folio), -nr_mapped_ptes);\n 2027  \t}\n 2028  \n 2029  \t/* step 4: remove empty page table */\n 2030  \tif (!pml) {\n 2031  \t\tpml = pmd_lock(mm, pmd);\n 2032  \t\tif (ptl != pml) {\n 2033  \t\t\tspin_lock_nested(ptl, SINGLE_DEPTH_NESTING);\n 2034  \t\t\tif (unlikely(!pmd_same(pgt_pmd, pmdp_get_lockless(pmd)))) {\n 2035  \t\t\t\tflush_tlb_mm(mm);\n 2036  \t\t\t\tgoto unlock;\n 2037  \t\t\t}\n 2038  \t\t}\n 2039  \t}\n 2040  \tpgt_pmd = pmdp_collapse_flush(vma, haddr, pmd);\n 2041  \tpmdp_get_lockless_sync();\n 2042  \tpte_unmap_unlock(start_pte, ptl);\n 2043  \tif (ptl != pml)\n 2044  \t\tspin_unlock(pml);",
+  "调用点前的守卫": [
+   "提前返回：!vma || !vma->vm_file ||\n\t    !range_in_vma(vma, haddr, haddr + HPAGE_PMD_SIZE)",
+   "提前返回：!thp_vma_allowable_order(vma, vma->vm_flags, TVA_FORCED_COLLAPSE, PMD_ORDER)",
+   "提前返回：userfaultfd_protected(vma)",
+   "提前返回：IS_ERR(folio)",
+   "提前返回：!is_pmd_order(folio_order(folio))",
+   "提前返回：!start_pte"
+  ],
+  "为什么报出": "`pmdp_get(pmd)` 直接读自页表，可能处于任何状态（代理）",
+  "在现有主表里": true
+ },
+ {
+  "id": "D010",
+  "构建": "riscv",
+  "架构实现": "pmdp_collapse_flush（arch/riscv/mm/pgtable.c:138）",
+  "架构侧的检查": "第 144 行 VM_BUG_ON(pmd_trans_huge(pmdp_get(pmdp)))",
+  "架构实现源码": "  134  }\n  135  \n  136  #endif /* CONFIG_HAVE_ARCH_HUGE_VMAP */\n  137  #ifdef CONFIG_TRANSPARENT_HUGEPAGE\n  138  pmd_t pmdp_collapse_flush(struct vm_area_struct *vma,\n  139  \t\t\t\t\tunsigned long address, pmd_t *pmdp)\n  140  {\n  141  \tpmd_t pmd = pmdp_huge_get_and_clear(vma->vm_mm, address, pmdp);\n  142  \n  143  \tVM_BUG_ON(address & ~HPAGE_PMD_MASK);\n  144  \tVM_BUG_ON(pmd_trans_huge(pmdp_get(pmdp)));\n  145  \t/*\n  146  \t * When leaf PTE entries (regular pages) are collapsed into a leaf\n  147  \t * PMD entry (huge page), a valid non-leaf PTE is converted into a",
+  "公共调用点": "mm/khugepaged.c:2196，在 retract_page_tables() 里（直接）",
+  "实参": {
+   "pmdp": "pmd"
+  },
+  "公共调用点源码": " 2182  \t\tptl = pte_lockptr(mm, pmd);\n 2183  \t\tif (ptl != pml)\n 2184  \t\t\tspin_lock_nested(ptl, SINGLE_DEPTH_NESTING);\n 2185  \n 2186  \t\t/*\n 2187  \t\t * Huge page lock is still held, so normally the page table must\n 2188  \t\t * remain empty; and we have already skipped anon_vma and\n 2189  \t\t * userfaultfd_wp() vmas.  But since the mmap_lock is not held,\n 2190  \t\t * it is still possible for a racing userfaultfd_ioctl() or\n 2191  \t\t * madvise() to have inserted ptes or markers.  Now that we hold\n 2192  \t\t * ptlock, repeating the retractable checks protects us from\n 2193  \t\t * races against the prior checks.\n 2194  \t\t */\n 2195  \t\tif (likely(file_backed_vma_is_retractable(vma))) {\n 2196  \t\t\tpgt_pmd = pmdp_collapse_flush(vma, addr, pmd);\n 2197  \t\t\tpmdp_get_lockless_sync();\n 2198  \t\t\tsuccess = true;\n 2199  \t\t}\n 2200  ",
+  "调用点前的守卫": [
+   "包住（then）：likely(file_backed_vma_is_retractable(vma))",
+   "提前返回：addr & ~HPAGE_PMD_MASK ||\n\t\t    vma->vm_end < addr + HPAGE_PMD_SIZE",
+   "提前返回：find_pmd_or_thp_or_none(mm, addr, &pmd) != SCAN_SUCCEED",
+   "提前返回：collapse_test_exit(mm)",
+   "提前返回：!file_backed_vma_is_retractable(vma)",
+   "提前返回：check_pmd_state(pmd) != SCAN_SUCCEED"
+  ],
+  "为什么报出": "`pmdp_get(pmd)` 直接读自页表，可能处于任何状态（代理）",
+  "在现有主表里": false
+ },
+ {
+  "id": "D011",
+  "构建": "powerpc",
+  "架构实现": "pudp_huge_get_and_clear_full（arch/powerpc/mm/book3s64/pgtable.c:204）",
+  "架构侧的检查": "第 210 行 VM_BUG_ON(!pud_present(*pudp))",
+  "架构实现源码": "  200  \t\tflush_pmd_tlb_range(vma, addr, addr + HPAGE_PMD_SIZE);\n  201  \treturn pmd;\n  202  }\n  203  \n  204  pud_t pudp_huge_get_and_clear_full(struct vm_area_struct *vma,\n  205  \t\t\t\t   unsigned long addr, pud_t *pudp, int full)\n  206  {\n  207  \tpud_t pud;\n  208  \n  209  \tVM_BUG_ON(addr & ~HPAGE_PMD_MASK);\n  210  \tVM_BUG_ON(!pud_present(*pudp));\n  211  \tpud = pudp_huge_get_and_clear(vma->vm_mm, addr, pudp);\n  212  \t/*\n  213  \t * if it not a fullmm flush, then we can possibly end up converting",
+  "公共调用点": "mm/debug_vm_pgtable.c:389，在 pud_advanced_tests() 里（直接）",
+  "实参": {
+   "pudp": "args->pudp"
+  },
+  "公共调用点源码": "  375  \tWARN_ON(!pud_none(pud));\n  376  #endif /* __PAGETABLE_PMD_FOLDED */\n  377  \tpud = pfn_pud(args->pud_pfn, args->page_prot);\n  378  \tpud = pud_wrprotect(pud);\n  379  \tpud = pud_mkclean(pud);\n  380  \tset_pud_at(args->mm, vaddr, args->pudp, pud);\n  381  \tflush_dcache_page(page);\n  382  \tpud = pud_mkwrite(pud);\n  383  \tpud = pud_mkdirty(pud);\n  384  \tpudp_set_access_flags(args->vma, vaddr, args->pudp, pud, 1);\n  385  \tpud = pudp_get(args->pudp);\n  386  \tWARN_ON(!(pud_write(pud) && pud_dirty(pud)));\n  387  \n  388  #ifndef __PAGETABLE_PMD_FOLDED\n  389  \tpudp_huge_get_and_clear_full(args->vma, vaddr, args->pudp, 1);\n  390  \tpud = pudp_get(args->pudp);\n  391  \tWARN_ON(!pud_none(pud));\n  392  #endif /* __PAGETABLE_PMD_FOLDED */\n  393  ",
+  "调用点前的守卫": [
+   "提前返回：!has_transparent_pud_hugepage()",
+   "提前返回：!page"
+  ],
+  "为什么报出": "`*args->pudp` 直接读自页表，可能处于任何状态（代理）",
+  "在现有主表里": false
+ }
+]

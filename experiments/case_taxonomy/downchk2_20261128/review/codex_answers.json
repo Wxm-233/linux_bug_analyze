@@ -1,0 +1,52 @@
+[
+  {
+    "id": "D002",
+    "label": "说不清",
+    "reason": "材料列出的 `pmd_same(*vmf->pmd, orig_pmd)` 复核确认当前 PMD 与原快照相同，`mm/huge_memory.c:2205` 的调用仍在页表锁内，锁到 `mm/huge_memory.c:2207` 才释放。`arch/powerpc/mm/book3s64/pgtable.c:64` 的检查因此取决于原快照的 `pmd_trans_huge()` 结果，片段未给出入口如何判定 `orig_pmd`。"
+  },
+  {
+    "id": "D003",
+    "label": "说不清",
+    "reason": "`mm/mremap.c:512` 在持有旧 PUD 锁时读取源项，`mm/mremap.c:519` 将该副本传给 `set_pud_at()`。`mm/mremap.c:515` 检查目标项是否为空，片段缺少源项在锁内读取时是否满足 `arch/powerpc/mm/book3s64/pgtable.c:144` 所用 `pud_leaf()` 的证据。"
+  },
+  {
+    "id": "D004",
+    "label": "不可能",
+    "reason": "`fs/proc/task_mmu.c:2097` 读取 PMD 快照，`fs/proc/task_mmu.c:2109` 将它按值传给 `pmd_page()`。`arch/powerpc/mm/pgtable_64.c:128` 的 `pmd_leaf(pmd)` 为真时才会进入包含 `arch/powerpc/mm/pgtable_64.c:135` 的分支，分支内参数值保持不变。"
+  },
+  {
+    "id": "D005",
+    "label": "不可能",
+    "reason": "`mm/gup.c:707` 读取 `pmdval`，`mm/gup.c:713` 将其按值传给 `pmd_page()`。`arch/powerpc/mm/pgtable_64.c:135` 只有在 `arch/powerpc/mm/pgtable_64.c:128` 判定 `pmd_leaf(pmd)` 为真后才会执行，两个判断读取同一个参数值。"
+  },
+  {
+    "id": "D006",
+    "label": "不可能",
+    "reason": "`mm/huge_memory.c:1980` 将局部值 `pmd` 传入 `pmd_page()`。该值必须通过 `arch/powerpc/mm/pgtable_64.c:128` 的 `pmd_leaf(pmd)` 判断才能到达 `arch/powerpc/mm/pgtable_64.c:135`，期间参数值保持不变。"
+  },
+  {
+    "id": "D007",
+    "label": "不可能",
+    "reason": "`mm/huge_memory.c:2874` 排除 `pmd_trans_huge()` 为假的路径，`mm/huge_memory.c:2883` 将 `src_pmdval` 按值传入 `pmd_page()`。`arch/powerpc/mm/pgtable_64.c:135` 位于 `arch/powerpc/mm/pgtable_64.c:128` 的叶项分支中，该分支已经用同一个参数判定 `pmd_leaf(pmd)` 为真。"
+  },
+  {
+    "id": "D008",
+    "label": "不可能",
+    "reason": "`mm/khugepaged.c:1373` 取得 PMD 锁，持锁执行 `mm/khugepaged.c:1382` 的调用。`arch/riscv/mm/pgtable.c:141` 清空该 PMD，`arch/riscv/mm/pgtable.c:144` 重新读取清空后的零项，RISC-V 的 `pmd_trans_huge()` 对零项为假。"
+  },
+  {
+    "id": "D009",
+    "label": "不可能",
+    "reason": "`pml` 为空时，路径在 `mm/khugepaged.c:2031` 取得 PMD 锁，释放页表锁发生在 `mm/khugepaged.c:2040` 的调用之后。`arch/riscv/mm/pgtable.c:141` 在锁内将 PMD 清零，`arch/riscv/mm/pgtable.c:144` 对该零值调用 `pmd_trans_huge()`，结果为假。"
+  },
+  {
+    "id": "D010",
+    "label": "不可能",
+    "reason": "`mm/khugepaged.c:2183` 比较 PTE 与 PMD 的锁，需要时另外取得 PTE 锁，`mm/khugepaged.c:2196` 在锁保护下调用 `pmdp_collapse_flush()`。`arch/riscv/mm/pgtable.c:141` 已清空该 PMD，`arch/riscv/mm/pgtable.c:144` 读到的零项不满足 RISC-V 的 `pmd_trans_huge()`。"
+  },
+  {
+    "id": "D011",
+    "label": "说不清",
+    "reason": "`mm/debug_vm_pgtable.c:377` 用 `args->page_prot` 构造 PUD，在 `mm/debug_vm_pgtable.c:380` 写入，并在 `mm/debug_vm_pgtable.c:384` 更新写权限和脏位。片段缺少 `args->page_prot` 的初始化，`mm/debug_vm_pgtable.c:386` 仅对写权限和脏位作告警检查，无法确定 `arch/powerpc/mm/book3s64/pgtable.c:210` 所需的 `pud_present()` 条件。"
+  }
+]

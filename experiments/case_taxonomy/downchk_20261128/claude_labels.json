@@ -1,0 +1,12 @@
+[
+ {"id": "D001", "label": "不可能", "reason": "hugetlb_fault 前面两条提前返回合起来证明 vmf.orig_pte 在位：huge_pte_none 时返回，!pte_present && !huge_pte_none 时也返回；之后只做了 huge_pte_mkdirty、pte_mkyoung，不改在位。规则不会组合两条守卫，所以误报。"},
+ {"id": "D002", "label": "不可能", "reason": "调用点在 if (likely(present)) 里，present = pmd_present(*pvmw->pmd)；规则没认出这个别名变量。"},
+ {"id": "D003", "label": "不可能", "reason": "调用点在 if (pmd_present(pmd)) 里，写入的是 pmdp_invalidate 后改过位的大页项；powerpc 的 pmd_leaf 只看 _PAGE_PTE，大页项带这一位。"},
+ {"id": "D004", "label": "不可能", "reason": "写回的是迁移项；powerpc 的 __swp_entry_to_pte 会加上 _PAGE_PTE（book3s/64/pgtable.h:658），pmd_leaf 只看 _PAGE_PTE，所以交换格式的 pmd 也判为叶子，断言不触发。"},
+ {"id": "D005", "label": "不可能", "reason": "在 if (pmd_present(pmd)) 分支里，写入 pmd_mkuffd(old)，old 是在位的大页项，带 _PAGE_PTE。"},
+ {"id": "D006", "label": "不可能", "reason": "同 D004：迁移项带 _PAGE_PTE，pmd_leaf 为真。"},
+ {"id": "D007", "label": "不可能", "reason": "页表自测里写入 pfn_pmd(...)；powerpc 的 pfn_pmd 内部调用 __pmd_mkhuge（mm/book3s64/pgtable.c:237），带 _PAGE_PTE。"},
+ {"id": "D008", "label": "不可能", "reason": "同 D007：pfn_pmd 之后 wrprotect、mkclean 不改 _PAGE_PTE。"},
+ {"id": "D009", "label": "不可能", "reason": "前一行刚用 set_pmd_at 写入 pfn_pmd 构造的大页项；pmd_trans_huge 在 radix 下看 _PAGE_PTE，满足。"},
+ {"id": "D010", "label": "不可能", "reason": "写入 pmd_mkhuge(pfn_pmd(...))，带 _PAGE_PTE。"}
+]

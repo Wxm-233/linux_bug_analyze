@@ -19,7 +19,7 @@
   九个引擎的规则不变，按“引擎 × 签名”机械归类，见 `experiments/case_taxonomy/cls3_20261128/rules.json`。出表、整版扫描、评分、任务单、审查簇的接法见 `experiments/case_taxonomy/cls3wire_20261128/`。
   
   文档里固定用这三个名字。定义见 `experiments/case_taxonomy/boundary_taxonomy_20261106/README.md`。
-- **当前在做**：见交接文档“四”开头“〇”里最上面的 2026-11-28 一段和“2026-11-26 最新总览”。现在的静态分析器是一条线：5 个构建 → 相对分层 → 全树边界与资源 → 按性质表分派 → 九个引擎判定 → 按新三类归类 → 主表 224 行、对照表和动态验证任务单。**正式主表** `experiments/case_taxonomy/cls3wire_20261128/out/table.json`（带新三类、对应程度、预期和实测方向）；任意版本的整版扫描用 `cls3wire_20261128/wire.py scan <版本>`（WSL，`bash run.sh scan <版本>`）。
+- **当前在做**：见交接文档“四”开头“〇”里最上面的 2026-11-28 一段和“2026-11-26 最新总览”。现在的静态分析器是一条线：5 个构建 → 相对分层 → 全树边界与资源 → 按性质表分派 → 九个引擎判定 → 按新三类归类 → 主表 224 行、对照表和动态验证任务单。**正式主表** `experiments/case_taxonomy/official_20261128/out/table.json`（223 行，带新三类、对应程度、预期和实测方向；在 cls3wire 主表上去掉 P1/XV 补证层证出的行，逐任务结论在同目录 `out/tasks.json.gz`；重新出表：先 cls3wire `bash run.sh table`、`python wire.py tasks`，再 p1xvprove `bash run.sh run`，最后 `python official_20261128/build.py`）；任意版本的整版扫描用 `cls3wire_20261128/wire.py scan <版本>`（WSL，`bash run.sh scan <版本>`）。
 - **内核镜像先用 kbuild 取**：`python3 $REPO/tools/kbuild/kbuild.py get <提交号> <架构> plain|kcov [--mut 文件:变异名]`，已有的直接复用，不要每轮重建。说明见 `tools/kbuild/README.md`。
 - **环境**：
   - **大文件不允许放 C 盘**。WSL 的虚拟磁盘在 `D:\WSL\Ubuntu`，上限 200G（11-15 时剩余约 85G）；E 盘是不常连的外接盘，不放常用数据；

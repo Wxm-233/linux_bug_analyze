@@ -1,0 +1,288 @@
+[
+ {
+  "id": "Q01",
+  "位置": "include/linux/userfaultfd_k.h:253，函数 userfaultfd_pte_rwp()",
+  "接口": "pte_uffd",
+  "要求": "调用 pte_uffd() 时，pte_present(pte) 为真",
+  "源码": "  250  static inline bool userfaultfd_pte_rwp(struct vm_area_struct *vma,\n  251  \t\t\t\t       pte_t pte)\n  252  {\n  253  \treturn userfaultfd_rwp(vma) && pte_uffd(pte);\n  254  }\n  255  \n  256  static inline bool userfaultfd_huge_pmd_rwp(struct vm_area_struct *vma,",
+  "分析器用到的判断": [
+   [
+    "外层 mm/memory.c:6569 handle_pte_fault",
+    "包住（then）：pte_protnone(vmf->orig_pte) && vma_is_accessible(vmf->vma)",
+    "提前返回：!vmf->pte",
+    "提前返回：!pte_present(vmf->orig_pte)",
+    "提前返回：!vmf->pte",
+    "提前返回：!pte_present(vmf->orig_pte)",
+    "包住（then）：pte_protnone(vmf->orig_pte) && vma_is_accessible(vmf->vma)"
+   ],
+   [
+    "外层 mm/memory.c:6569 handle_pte_fault",
+    "包住（then）：pte_protnone(vmf->orig_pte) && vma_is_accessible(vmf->vma)",
+    "提前返回：!vmf->pte",
+    "提前返回：!pte_present(vmf->orig_pte)",
+    "提前返回：!vmf->pte",
+    "提前返回：!pte_present(vmf->orig_pte)",
+    "包住（then）：pte_protnone(vmf->orig_pte) && vma_is_accessible(vmf->vma)"
+   ],
+   [
+    "外层 mm/memory.c:6569 handle_pte_fault",
+    "包住（then）：pte_protnone(vmf->orig_pte) && vma_is_accessible(vmf->vma)",
+    "提前返回：!vmf->pte",
+    "提前返回：!pte_present(vmf->orig_pte)",
+    "提前返回：!vmf->pte",
+    "提前返回：!pte_present(vmf->orig_pte)",
+    "包住（then）：pte_protnone(vmf->orig_pte) && vma_is_accessible(vmf->vma)"
+   ]
+  ]
+ },
+ {
+  "id": "Q02",
+  "位置": "mm/migrate_device.c:165，函数 migrate_vma_collect_huge_pmd()",
+  "接口": "pte_write",
+  "要求": "调用 pte_write() 时，pmd_present(*pmdp) 为真",
+  "源码": "  140  {\n  141  \tstruct mm_struct *mm = walk->mm;\n  142  \tstruct folio *folio;\n  143  \tstruct migrate_vma *migrate = walk->private;\n  144  \tspinlock_t *ptl;\n  145  \tint ret;\n  146  \tunsigned long write = 0;\n  147  \n  148  \tptl = pmd_lock(mm, pmdp);\n  149  \tif (pmd_none(*pmdp)) {\n  150  \t\tspin_unlock(ptl);\n  151  \t\treturn migrate_vma_collect_hole(start, end, -1, walk);\n  152  \t}\n  153  \n  154  \tif (pmd_trans_huge(*pmdp)) {\n  155  \t\tif (!(migrate->flags & MIGRATE_VMA_SELECT_SYSTEM)) {\n  156  \t\t\tspin_unlock(ptl);\n  157  \t\t\treturn migrate_vma_collect_skip(start, end, walk);\n  158  \t\t}\n  159  \n  160  \t\tfolio = pmd_folio(*pmdp);\n  161  \t\tif (is_huge_zero_folio(folio)) {\n  162  \t\t\tspin_unlock(ptl);\n  163  \t\t\treturn migrate_vma_collect_hole(start, end, -1, walk);\n  164  \t\t}\n  165  \t\tif (pmd_write(*pmdp))\n  166  \t\t\twrite = MIGRATE_PFN_WRITE;\n  167  \t} else if (!pmd_present(*pmdp)) {\n  168  \t\tconst softleaf_t entry = softleaf_from_pmd(*pmdp);",
+  "分析器用到的判断": [
+   [
+    "提前返回：!(migrate->flags & MIGRATE_VMA_SELECT_SYSTEM)",
+    "提前返回：is_huge_zero_folio(folio)",
+    "包住（then）：pmd_trans_huge(*pmdp)",
+    "提前返回：pmd_none(*pmdp)",
+    "提前返回：pmd_none(*pmdp)",
+    "包住（then）：pmd_trans_huge(*pmdp)",
+    "提前返回：!(migrate->flags & MIGRATE_VMA_SELECT_SYSTEM)",
+    "提前返回：is_huge_zero_folio(folio)"
+   ]
+  ]
+ },
+ {
+  "id": "Q03",
+  "位置": "mm/hugetlb.c:5286，函数 __unmap_hugepage_range()",
+  "接口": "pte_pfn",
+  "要求": "调用 pte_pfn() 时，pte_present(pte) 为真",
+  "源码": " 5261  \t\t\t\t\t\tmake_pte_marker(PTE_MARKER_UFFD_WP),\n 5262  \t\t\t\t\t\tsz);\n 5263  \t\t\telse\n 5264  \t\t\t\thuge_pte_clear(mm, address, ptep, sz);\n 5265  \t\t\tspin_unlock(ptl);\n 5266  \t\t\tcontinue;\n 5267  \t\t}\n 5268  \n 5269  \t\t/*\n 5270  \t\t * If a folio is supplied, it is because a specific\n 5271  \t\t * folio is being unmapped, not a range. Ensure the folio we\n 5272  \t\t * are about to unmap is the actual folio of interest.\n 5273  \t\t */\n 5274  \t\tif (folio_provided) {\n 5275  \t\t\tif (folio != page_folio(pte_page(pte))) {\n 5276  \t\t\t\tspin_unlock(ptl);\n 5277  \t\t\t\tcontinue;\n 5278  \t\t\t}\n 5279  \t\t\t/*\n 5280  \t\t\t * Mark the VMA as having unmapped its page so that\n 5281  \t\t\t * future faults in this VMA will fail rather than\n 5282  \t\t\t * looking like data was lost\n 5283  \t\t\t */\n 5284  \t\t\tset_vma_resv_flags(vma, HPAGE_RESV_UNMAPPED);\n 5285  \t\t} else {\n 5286  \t\t\tfolio = page_folio(pte_page(pte));\n 5287  \t\t}\n 5288  \n 5289  \t\tpte = huge_ptep_get_and_clear(mm, address, ptep, sz);",
+  "分析器用到的判断": [
+   [
+    "包住（else）：folio_provided",
+    "提前返回：!ptep",
+    "提前返回：huge_pmd_unshare(tlb, vma, address, ptep)",
+    "提前返回：huge_pte_none(pte)",
+    "提前返回：unlikely(!pte_present(pte))",
+    "提前返回：!ptep",
+    "提前返回：huge_pmd_unshare(tlb, vma, address, ptep)",
+    "提前返回：huge_pte_none(pte)",
+    "提前返回：unlikely(!pte_present(pte))",
+    "包住（else）：folio_provided"
+   ],
+   [
+    "包住（else）：folio_provided",
+    "提前返回：!ptep",
+    "提前返回：huge_pmd_unshare(tlb, vma, address, ptep)",
+    "提前返回：huge_pte_none(pte)",
+    "提前返回：unlikely(!pte_present(pte))",
+    "提前返回：!ptep",
+    "提前返回：huge_pmd_unshare(tlb, vma, address, ptep)",
+    "提前返回：huge_pte_none(pte)",
+    "提前返回：unlikely(!pte_present(pte))",
+    "包住（else）：folio_provided"
+   ],
+   [
+    "包住（else）：folio_provided",
+    "提前返回：!ptep",
+    "提前返回：huge_pmd_unshare(tlb, vma, address, ptep)",
+    "提前返回：huge_pte_none(pte)",
+    "提前返回：unlikely(!pte_present(pte))",
+    "提前返回：!ptep",
+    "提前返回：huge_pmd_unshare(tlb, vma, address, ptep)",
+    "提前返回：huge_pte_none(pte)",
+    "提前返回：unlikely(!pte_present(pte))",
+    "包住（else）：folio_provided"
+   ]
+  ]
+ },
+ {
+  "id": "Q04",
+  "位置": "mm/vmscan.c:3475，函数 get_pmd_pfn()",
+  "接口": "pte_young",
+  "要求": "调用 pte_young() 时，pmd_present(pmd) 为真",
+  "源码": " 3465  static unsigned long get_pmd_pfn(pmd_t pmd, struct vm_area_struct *vma, unsigned long addr,\n 3466  \t\t\t\t struct pglist_data *pgdat)\n 3467  {\n 3468  \tunsigned long pfn = pmd_pfn(pmd);\n 3469  \n 3470  \tVM_WARN_ON_ONCE(addr < vma->vm_start || addr >= vma->vm_end);\n 3471  \n 3472  \tif (!pmd_present(pmd) || is_huge_zero_pmd(pmd))\n 3473  \t\treturn -1;\n 3474  \n 3475  \tif (!pmd_young(pmd) && !mm_has_notifiers(vma->vm_mm))\n 3476  \t\treturn -1;\n 3477  \n 3478  \tif (WARN_ON_ONCE(!pfn_valid(pfn)))",
+  "分析器用到的判断": [
+   [
+    "提前返回：!pmd_present(pmd) || is_huge_zero_pmd(pmd)",
+    "提前返回：!pmd_present(pmd) || is_huge_zero_pmd(pmd)"
+   ]
+  ]
+ },
+ {
+  "id": "Q05",
+  "位置": "mm/madvise.c:430，函数 madvise_cold_or_pageout_pte_range()",
+  "接口": "pte_mkold",
+  "要求": "调用 pte_mkold() 时，pmd_present(orig_pmd) 为真",
+  "源码": "  405  \t\tfolio = pmd_folio(orig_pmd);\n  406  \n  407  \t\t/* Do not interfere with other mappings of this folio */\n  408  \t\tif (folio_maybe_mapped_shared(folio))\n  409  \t\t\tgoto huge_unlock;\n  410  \n  411  \t\tif (pageout_anon_only_filter && !folio_test_anon(folio))\n  412  \t\t\tgoto huge_unlock;\n  413  \n  414  \t\tif (next - addr != HPAGE_PMD_SIZE) {\n  415  \t\t\tint err;\n  416  \n  417  \t\t\tfolio_get(folio);\n  418  \t\t\tspin_unlock(ptl);\n  419  \t\t\tfolio_lock(folio);\n  420  \t\t\terr = split_folio(folio);\n  421  \t\t\tfolio_unlock(folio);\n  422  \t\t\tfolio_put(folio);\n  423  \t\t\tif (!err)\n  424  \t\t\t\tgoto regular_folio;\n  425  \t\t\treturn 0;\n  426  \t\t}\n  427  \n  428  \t\tif (!pageout && pmd_young(orig_pmd)) {\n  429  \t\t\tpmdp_invalidate(vma, addr, pmd);\n  430  \t\t\torig_pmd = pmd_mkold(orig_pmd);\n  431  \n  432  \t\t\tset_pmd_at(mm, addr, pmd, orig_pmd);\n  433  \t\t\ttlb_remove_pmd_tlb_entry(tlb, pmd, addr);",
+  "分析器用到的判断": [
+   [
+    "提前返回：!ptl",
+    "提前返回：folio_maybe_mapped_shared(folio)",
+    "提前返回：pageout_anon_only_filter && !folio_test_anon(folio)",
+    "提前返回：next - addr != HPAGE_PMD_SIZE",
+    "包住（then）：pmd_trans_huge(*pmd)",
+    "提前返回：fatal_signal_pending(current)",
+    "提前返回：fatal_signal_pending(current)",
+    "包住（then）：pmd_trans_huge(*pmd)",
+    "提前返回：!ptl",
+    "提前返回：is_huge_zero_pmd(orig_pmd)",
+    "提前返回：unlikely(!pmd_present(orig_pmd))",
+    "提前返回：folio_maybe_mapped_shared(folio)",
+    "提前返回：pageout_anon_only_filter && !folio_test_anon(folio)",
+    "提前返回：next - addr != HPAGE_PMD_SIZE",
+    "包住（then）：!pageout && pmd_young(orig_pmd)"
+   ],
+   [
+    "提前返回：!ptl",
+    "提前返回：folio_maybe_mapped_shared(folio)",
+    "提前返回：pageout_anon_only_filter && !folio_test_anon(folio)",
+    "提前返回：next - addr != HPAGE_PMD_SIZE",
+    "包住（then）：pmd_trans_huge(*pmd)",
+    "提前返回：fatal_signal_pending(current)",
+    "提前返回：fatal_signal_pending(current)",
+    "包住（then）：pmd_trans_huge(*pmd)",
+    "提前返回：!ptl",
+    "提前返回：is_huge_zero_pmd(orig_pmd)",
+    "提前返回：unlikely(!pmd_present(orig_pmd))",
+    "提前返回：folio_maybe_mapped_shared(folio)",
+    "提前返回：pageout_anon_only_filter && !folio_test_anon(folio)",
+    "提前返回：next - addr != HPAGE_PMD_SIZE",
+    "包住（then）：!pageout && pmd_young(orig_pmd)"
+   ]
+  ]
+ },
+ {
+  "id": "Q06",
+  "位置": "include/linux/leafops.h:102，函数 softleaf_from_pmd()",
+  "接口": "pte_swp_clear_soft_dirty",
+  "要求": "调用 pte_swp_clear_soft_dirty() 时，pmd_present(pmd) 为假，且 pmd_none(pmd) 为假（是交换格式的项）",
+  "源码": "   94  static inline softleaf_t softleaf_from_pmd(pmd_t pmd)\n   95  {\n   96  \tsoftleaf_t arch_entry;\n   97  \n   98  \tif (pmd_present(pmd) || pmd_none(pmd))\n   99  \t\treturn softleaf_mk_none();\n  100  \n  101  \tif (pmd_swp_soft_dirty(pmd))\n  102  \t\tpmd = pmd_swp_clear_soft_dirty(pmd);\n  103  \tif (pmd_swp_uffd(pmd))\n  104  \t\tpmd = pmd_swp_clear_uffd(pmd);\n  105  \tarch_entry = __pmd_to_swp_entry(pmd);",
+  "分析器用到的判断": [
+   [
+    "提前返回：pmd_present(pmd) || pmd_none(pmd)",
+    "包住（then）：pmd_swp_soft_dirty(pmd)"
+   ]
+  ]
+ },
+ {
+  "id": "Q07",
+  "位置": "mm/gup.c:840，函数 follow_page_pte()",
+  "接口": "pte_pfn",
+  "要求": "调用 pte_pfn() 时，pte_present(pte) 为真",
+  "源码": "  815  \tpte = ptep_get(ptep);\n  816  \tif (!pte_present(pte))\n  817  \t\tgoto no_page;\n  818  \tif (pte_protnone(pte) && !gup_can_follow_protnone(vma, flags))\n  819  \t\tgoto no_page;\n  820  \n  821  \tpage = vm_normal_page(vma, address, pte);\n  822  \n  823  \t/*\n  824  \t * We only care about anon pages in can_follow_write_pte().\n  825  \t */\n  826  \tif ((flags & FOLL_WRITE) &&\n  827  \t    !can_follow_write_pte(pte, page, vma, flags)) {\n  828  \t\tpage = NULL;\n  829  \t\tgoto out;\n  830  \t}\n  831  \n  832  \tif (unlikely(!page)) {\n  833  \t\tif (flags & FOLL_DUMP) {\n  834  \t\t\t/* Avoid special (like zero) pages in core dumps */\n  835  \t\t\tpage = ERR_PTR(-EFAULT);\n  836  \t\t\tgoto out;\n  837  \t\t}\n  838  \n  839  \t\tif (is_zero_pfn(pte_pfn(pte))) {\n  840  \t\t\tpage = pte_page(pte);\n  841  \t\t} else {\n  842  \t\t\tret = follow_pfn_pte(vma, address, ptep, flags);\n  843  \t\t\tpage = ERR_PTR(ret);",
+  "分析器用到的判断": [
+   [
+    "包住（then）：is_zero_pfn(pte_pfn(pte))",
+    "提前返回：flags & FOLL_DUMP",
+    "提前返回：!ptep",
+    "提前返回：!pte_present(pte)",
+    "提前返回：pte_protnone(pte) && !gup_can_follow_protnone(vma, flags)",
+    "提前返回：!ptep",
+    "提前返回：!pte_present(pte)",
+    "提前返回：pte_protnone(pte) && !gup_can_follow_protnone(vma, flags)",
+    "提前返回：flags & FOLL_DUMP",
+    "包住（then）：is_zero_pfn(pte_pfn(pte))"
+   ],
+   [
+    "包住（then）：is_zero_pfn(pte_pfn(pte))",
+    "提前返回：flags & FOLL_DUMP",
+    "提前返回：!ptep",
+    "提前返回：!pte_present(pte)",
+    "提前返回：pte_protnone(pte) && !gup_can_follow_protnone(vma, flags)",
+    "提前返回：!ptep",
+    "提前返回：!pte_present(pte)",
+    "提前返回：pte_protnone(pte) && !gup_can_follow_protnone(vma, flags)",
+    "提前返回：flags & FOLL_DUMP",
+    "包住（then）：is_zero_pfn(pte_pfn(pte))"
+   ],
+   [
+    "包住（then）：is_zero_pfn(pte_pfn(pte))",
+    "提前返回：flags & FOLL_DUMP",
+    "提前返回：!ptep",
+    "提前返回：!pte_present(pte)",
+    "提前返回：pte_protnone(pte) && !gup_can_follow_protnone(vma, flags)",
+    "提前返回：!ptep",
+    "提前返回：!pte_present(pte)",
+    "提前返回：pte_protnone(pte) && !gup_can_follow_protnone(vma, flags)",
+    "提前返回：flags & FOLL_DUMP",
+    "包住（then）：is_zero_pfn(pte_pfn(pte))"
+   ]
+  ]
+ },
+ {
+  "id": "Q08",
+  "位置": "fs/proc/task_mmu.c:1280，函数 smaps_hugetlb_range()",
+  "接口": "pte_pfn",
+  "要求": "调用 pte_pfn() 时，pte_present(ptent) 为真",
+  "源码": " 1266  static int smaps_hugetlb_range(pte_t *pte, unsigned long hmask,\n 1267  \t\t\t\t unsigned long addr, unsigned long end,\n 1268  \t\t\t\t struct mm_walk *walk)\n 1269  {\n 1270  \tstruct mem_size_stats *mss = walk->private;\n 1271  \tstruct vm_area_struct *vma = walk->vma;\n 1272  \tstruct folio *folio = NULL;\n 1273  \tbool present = false;\n 1274  \tspinlock_t *ptl;\n 1275  \tpte_t ptent;\n 1276  \n 1277  \tptl = huge_pte_lock(hstate_vma(vma), walk->mm, pte);\n 1278  \tptent = huge_ptep_get(walk->mm, addr, pte);\n 1279  \tif (pte_present(ptent)) {\n 1280  \t\tfolio = page_folio(pte_page(ptent));\n 1281  \t\tpresent = true;\n 1282  \t} else {\n 1283  \t\tconst softleaf_t entry = softleaf_from_pte(ptent);",
+  "分析器用到的判断": [
+   [
+    "包住（then）：pte_present(ptent)",
+    "包住（then）：pte_present(ptent)"
+   ],
+   [
+    "包住（then）：pte_present(ptent)",
+    "包住（then）：pte_present(ptent)"
+   ],
+   [
+    "包住（then）：pte_present(ptent)",
+    "包住（then）：pte_present(ptent)"
+   ]
+  ]
+ },
+ {
+  "id": "Q09",
+  "位置": "mm/userfaultfd.c:2756，函数 userfaultfd_must_wait()",
+  "接口": "pte_write",
+  "要求": "调用 pte_write() 时，pmd_present(_pmd) 为真",
+  "源码": " 2731  \n 2732  \tpgd = pgd_offset(mm, address);\n 2733  \tif (!pgd_present(*pgd))\n 2734  \t\treturn true;\n 2735  \tp4d = p4d_offset(pgd, address);\n 2736  \tif (!p4d_present(*p4d))\n 2737  \t\treturn true;\n 2738  \tpud = pud_offset(p4d, address);\n 2739  \tif (!pud_present(*pud))\n 2740  \t\treturn true;\n 2741  \tpmd = pmd_offset(pud, address);\n 2742  again:\n 2743  \t_pmd = pmdp_get_lockless(pmd);\n 2744  \tif (pmd_none(_pmd))\n 2745  \t\treturn true;\n 2746  \n 2747  \t/*\n 2748  \t * A race could arise which would result in a softleaf entry such as\n 2749  \t * migration entry unexpectedly being present in the PMD, so explicitly\n 2750  \t * check for this and bail out if so.\n 2751  \t */\n 2752  \tif (!pmd_present(_pmd))\n 2753  \t\treturn false;\n 2754  \n 2755  \tif (pmd_trans_huge(_pmd)) {\n 2756  \t\tif (!pmd_write(_pmd) && (reason & VM_UFFD_WP))\n 2757  \t\t\treturn true;\n 2758  \t\tif (pmd_protnone(_pmd) && pmd_uffd(_pmd) &&\n 2759  \t\t    (reason & VM_UFFD_RWP))",
+  "分析器用到的判断": [
+   [
+    "包住（then）：pmd_trans_huge(_pmd)",
+    "提前返回：!pgd_present(*pgd)",
+    "提前返回：!p4d_present(*p4d)",
+    "提前返回：!pud_present(*pud)",
+    "提前返回：pmd_none(_pmd)",
+    "提前返回：!pmd_present(_pmd)",
+    "提前返回：!pgd_present(*pgd)",
+    "提前返回：!p4d_present(*p4d)",
+    "提前返回：!pud_present(*pud)",
+    "提前返回：pmd_none(_pmd)",
+    "提前返回：!pmd_present(_pmd)",
+    "包住（then）：pmd_trans_huge(_pmd)"
+   ]
+  ]
+ },
+ {
+  "id": "Q10",
+  "位置": "mm/damon/ops-common.c:82，函数 damon_pmdp_mkold()",
+  "接口": "pte_pfn",
+  "要求": "调用 pte_pfn() 时，pmd_present(pmdval) 为真",
+  "源码": "   73  void damon_pmdp_mkold(pmd_t *pmd, struct vm_area_struct *vma, unsigned long addr)\n   74  {\n   75  #ifdef CONFIG_TRANSPARENT_HUGEPAGE\n   76  \tpmd_t pmdval = pmdp_get(pmd);\n   77  \tstruct folio *folio;\n   78  \tbool young = false;\n   79  \tunsigned long pfn;\n   80  \n   81  \tif (likely(pmd_present(pmdval)))\n   82  \t\tpfn = pmd_pfn(pmdval);\n   83  \telse\n   84  \t\tpfn = softleaf_to_pfn(softleaf_from_pmd(pmdval));\n   85  ",
+  "分析器用到的判断": [
+   [
+    "包住（then）：likely(pmd_present(pmdval))",
+    "包住（then）：likely(pmd_present(pmdval))"
+   ]
+  ]
+ },
+ {
+  "id": "Q11",
+  "位置": "fs/proc/task_mmu.c:2550，函数 pagemap_thp_category()",
+  "接口": "pte_soft_dirty",
+  "要求": "调用 pte_soft_dirty() 时，pmd_present(pmd) 为真",
+  "源码": " 2525  {\n 2526  \tunsigned long categories = PAGE_IS_HUGE;\n 2527  \n 2528  \tif (pmd_none(pmd))\n 2529  \t\treturn categories;\n 2530  \n 2531  \tif (pmd_present(pmd)) {\n 2532  \t\tstruct page *page;\n 2533  \n 2534  \t\tcategories |= PAGE_IS_PRESENT;\n 2535  \t\tif (!pmd_uffd(pmd)) {\n 2536  \t\t\tif (userfaultfd_wp(vma))\n 2537  \t\t\t\tcategories |= PAGE_IS_WRITTEN;\n 2538  \t\t\tif (userfaultfd_rwp(vma))\n 2539  \t\t\t\tcategories |= PAGE_IS_ACCESSED;\n 2540  \t\t}\n 2541  \n 2542  \t\tif (p->masks_of_interest & PAGE_IS_FILE) {\n 2543  \t\t\tpage = vm_normal_page_pmd(vma, addr, pmd);\n 2544  \t\t\tif (page && !PageAnon(page))\n 2545  \t\t\t\tcategories |= PAGE_IS_FILE;\n 2546  \t\t}\n 2547  \n 2548  \t\tif (is_huge_zero_pmd(pmd))\n 2549  \t\t\tcategories |= PAGE_IS_PFNZERO;\n 2550  \t\tif (pmd_soft_dirty(pmd))\n 2551  \t\t\tcategories |= PAGE_IS_SOFT_DIRTY;\n 2552  \t} else {\n 2553  \t\tcategories |= PAGE_IS_SWAPPED;",
+  "分析器用到的判断": [
+   [
+    "包住（then）：pmd_present(pmd)",
+    "提前返回：pmd_none(pmd)",
+    "提前返回：pmd_none(pmd)",
+    "包住（then）：pmd_present(pmd)"
+   ]
+  ]
+ }
+]

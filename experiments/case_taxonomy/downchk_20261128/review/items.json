@@ -1,0 +1,178 @@
+[
+ {
+  "id": "D001",
+  "构建": "arm64",
+  "架构实现": "huge_ptep_set_access_flags（arch/arm64/mm/hugetlbpage.c:420）",
+  "架构侧的检查": "第 429 行 VM_WARN_ON(!pte_present(pte))",
+  "架构实现源码": "  419  \n  420  int huge_ptep_set_access_flags(struct vm_area_struct *vma,\n  421  \t\t\t       unsigned long addr, pte_t *ptep,\n  422  \t\t\t       pte_t pte, int dirty)\n  423  {\n  424  \tint ncontig;\n  425  \tsize_t pgsize = 0;\n  426  \tstruct mm_struct *mm = vma->vm_mm;\n  427  \tpte_t orig_pte;\n  428  \n  429  \tVM_WARN_ON(!pte_present(pte));\n  430  \tncontig = num_contig_ptes(huge_page_size(hstate_vma(vma)), &pgsize);\n  431  \n  432  \tif (!pte_cont(pte))",
+  "公共调用点": "mm/hugetlb.c:6200，在 hugetlb_fault() 里（直接）",
+  "实参": {
+   "pte": "vmf.orig_pte"
+  },
+  "公共调用点源码": " 6186  \t\t\t\tneed_wait_lock = true;\n 6187  \t\t\t\tgoto out_ptl;\n 6188  \t\t\t}\n 6189  \t\t\tfolio_get(folio);\n 6190  \t\t\tret = hugetlb_wp(&vmf);\n 6191  \t\t\tif (folio_test_anon(folio))\n 6192  \t\t\t\tfolio_unlock(folio);\n 6193  \t\t\tfolio_put(folio);\n 6194  \t\t\tgoto out_ptl;\n 6195  \t\t} else if (likely(flags & FAULT_FLAG_WRITE)) {\n 6196  \t\t\tvmf.orig_pte = huge_pte_mkdirty(vmf.orig_pte);\n 6197  \t\t}\n 6198  \t}\n 6199  \tvmf.orig_pte = pte_mkyoung(vmf.orig_pte);\n 6200  \tif (huge_ptep_set_access_flags(vma, vmf.address, vmf.pte, vmf.orig_pte,\n 6201  \t\t\t\t\t\tflags & FAULT_FLAG_WRITE))\n 6202  \t\tupdate_mmu_cache(vma, vmf.address, vmf.pte);\n 6203  out_ptl:\n 6204  \tspin_unlock(vmf.ptl);",
+  "调用点前的守卫": [
+   "提前返回：!vmf.pte",
+   "提前返回：huge_pte_none(vmf.orig_pte)",
+   "提前返回：pte_is_marker(vmf.orig_pte)",
+   "提前返回：!pte_present(vmf.orig_pte) && !huge_pte_none(vmf.orig_pte)",
+   "提前返回：pte_protnone(vmf.orig_pte) && vma_is_accessible(vma) &&\n\t    userfaultfd_rwp(vma) && huge_pte_uffd(v",
+   "提前返回：unlikely(!pte_same(vmf.orig_pte, huge_ptep_get(mm, vmf.address, vmf.pte)))"
+  ],
+  "为什么报出": "F 的函数体里另有对 `pte_present(vmf.orig_pte)` 的判断",
+  "在现有主表里": false
+ },
+ {
+  "id": "D002",
+  "构建": "powerpc",
+  "架构实现": "pmdp_invalidate（arch/powerpc/mm/book3s64/pgtable.c:155）",
+  "架构侧的检查": "第 160 行 VM_WARN_ON_ONCE(!pmd_present(*pmdp))",
+  "架构实现源码": "  150  \n  151  /*\n  152   * We use this to invalidate a pmdp entry before switching from a\n  153   * hugepte to regular pmd entry.\n  154   */\n  155  pmd_t pmdp_invalidate(struct vm_area_struct *vma, unsigned long address,\n  156  \t\t     pmd_t *pmdp)\n  157  {\n  158  \tpmd_t old_pmd;\n  159  \n  160  \tVM_WARN_ON_ONCE(!pmd_present(*pmdp));\n  161  \told_pmd = __pmd(pmd_hugepage_update(vma->vm_mm, address, pmdp, _PAGE_PRESENT, _PAGE_INVALID));\n  162  \tflush_pmd_tlb_range(vma, address, address + HPAGE_PMD_SIZE);\n  163  \tpage_table_check_pmd_clear(vma->vm_mm, address, old_pmd);",
+  "公共调用点": "mm/huge_memory.c:5039，在 set_pmd_migration_entry() 里（直接）",
+  "实参": {
+   "pmdp": "pvmw->pmd"
+  },
+  "公共调用点源码": " 5025  \tstruct mm_struct *mm = vma->vm_mm;\n 5026  \tunsigned long address = pvmw->address;\n 5027  \tbool anon_exclusive, present, writable, softdirty, uffd_wp;\n 5028  \tpmd_t pmdval;\n 5029  \tswp_entry_t entry;\n 5030  \tpmd_t pmdswp;\n 5031  \n 5032  \tif (!(pvmw->pmd && !pvmw->pte))\n 5033  \t\treturn 0;\n 5034  \n 5035  \tpresent = pmd_present(*pvmw->pmd);\n 5036  \tif (likely(present)) {\n 5037  \t\tflush_cache_range(vma, address, address + HPAGE_PMD_SIZE);\n 5038  \n 5039  \t\tpmdval = pmdp_invalidate(vma, address, pvmw->pmd);\n 5040  \n 5041  \t\twritable = pmd_write(pmdval);\n 5042  \t\tsoftdirty = pmd_soft_dirty(pmdval);\n 5043  \t\tuffd_wp = pmd_uffd(pmdval);",
+  "调用点前的守卫": [
+   "包住（then）：likely(present)",
+   "提前返回：!(pvmw->pmd && !pvmw->pte)"
+  ],
+  "为什么报出": "F 的函数体里另有对 `pmd_present(*pvmw->pmd)` 的判断",
+  "在现有主表里": true
+ },
+ {
+  "id": "D003",
+  "构建": "powerpc",
+  "架构实现": "set_pmd_at（arch/powerpc/mm/book3s64/pgtable.c:115）",
+  "架构侧的检查": "第 126 行 WARN_ON(!(pmd_leaf(pmd)))",
+  "架构实现源码": "  116  \t\tpmd_t *pmdp, pmd_t pmd)\n  117  {\n  118  #ifdef CONFIG_DEBUG_VM\n  119  \t/*\n  120  \t * Make sure hardware valid bit is not set. We don't do\n  121  \t * tlb flush for this update.\n  122  \t */\n  123  \n  124  \tWARN_ON(pte_hw_valid(pmd_pte(*pmdp)) && !pte_protnone(pmd_pte(*pmdp)));\n  125  \tassert_spin_locked(pmd_lockptr(mm, pmdp));\n  126  \tWARN_ON(!(pmd_leaf(pmd)));\n  127  #endif\n  128  \ttrace_hugepage_set_pmd(addr, pmd_val(pmd));\n  129  \tpage_table_check_pmd_set(mm, addr, pmdp, pmd);",
+  "公共调用点": "fs/proc/task_mmu.c:1757，在 clear_soft_dirty_pmd() 里（直接）",
+  "实参": {
+   "pmd": "pmd"
+  },
+  "公共调用点源码": " 1743  \tif (!pgtable_supports_soft_dirty())\n 1744  \t\treturn;\n 1745  \n 1746  \tif (pmd_present(pmd)) {\n 1747  \t\t/* See comment in change_huge_pmd() */\n 1748  \t\told = pmdp_invalidate(vma, addr, pmdp);\n 1749  \t\tif (pmd_dirty(old))\n 1750  \t\t\tpmd = pmd_mkdirty(pmd);\n 1751  \t\tif (pmd_young(old))\n 1752  \t\t\tpmd = pmd_mkyoung(pmd);\n 1753  \n 1754  \t\tpmd = pmd_wrprotect(pmd);\n 1755  \t\tpmd = pmd_clear_soft_dirty(pmd);\n 1756  \n 1757  \t\tset_pmd_at(vma->vm_mm, addr, pmdp, pmd);\n 1758  \t} else if (pmd_is_migration_entry(pmd)) {\n 1759  \t\tpmd = pmd_swp_clear_soft_dirty(pmd);\n 1760  \t\tset_pmd_at(vma->vm_mm, addr, pmdp, pmd);\n 1761  \t}",
+  "调用点前的守卫": [
+   "提前返回：!"
+  ],
+  "为什么报出": "`pmd` 在 F 里赋自页表读取，可能处于任何状态（代理）",
+  "在现有主表里": false
+ },
+ {
+  "id": "D004",
+  "构建": "powerpc",
+  "架构实现": "set_pmd_at（arch/powerpc/mm/book3s64/pgtable.c:115）",
+  "架构侧的检查": "第 126 行 WARN_ON(!(pmd_leaf(pmd)))",
+  "架构实现源码": "  116  \t\tpmd_t *pmdp, pmd_t pmd)\n  117  {\n  118  #ifdef CONFIG_DEBUG_VM\n  119  \t/*\n  120  \t * Make sure hardware valid bit is not set. We don't do\n  121  \t * tlb flush for this update.\n  122  \t */\n  123  \n  124  \tWARN_ON(pte_hw_valid(pmd_pte(*pmdp)) && !pte_protnone(pmd_pte(*pmdp)));\n  125  \tassert_spin_locked(pmd_lockptr(mm, pmdp));\n  126  \tWARN_ON(!(pmd_leaf(pmd)));\n  127  #endif\n  128  \ttrace_hugepage_set_pmd(addr, pmd_val(pmd));\n  129  \tpage_table_check_pmd_set(mm, addr, pmdp, pmd);",
+  "公共调用点": "fs/proc/task_mmu.c:1760，在 clear_soft_dirty_pmd() 里（直接）",
+  "实参": {
+   "pmd": "pmd"
+  },
+  "公共调用点源码": " 1746  \tif (pmd_present(pmd)) {\n 1747  \t\t/* See comment in change_huge_pmd() */\n 1748  \t\told = pmdp_invalidate(vma, addr, pmdp);\n 1749  \t\tif (pmd_dirty(old))\n 1750  \t\t\tpmd = pmd_mkdirty(pmd);\n 1751  \t\tif (pmd_young(old))\n 1752  \t\t\tpmd = pmd_mkyoung(pmd);\n 1753  \n 1754  \t\tpmd = pmd_wrprotect(pmd);\n 1755  \t\tpmd = pmd_clear_soft_dirty(pmd);\n 1756  \n 1757  \t\tset_pmd_at(vma->vm_mm, addr, pmdp, pmd);\n 1758  \t} else if (pmd_is_migration_entry(pmd)) {\n 1759  \t\tpmd = pmd_swp_clear_soft_dirty(pmd);\n 1760  \t\tset_pmd_at(vma->vm_mm, addr, pmdp, pmd);\n 1761  \t}\n 1762  }\n 1763  #else\n 1764  static inline void clear_soft_dirty_pmd(struct vm_area_struct *vma,",
+  "调用点前的守卫": [
+   "提前返回：!"
+  ],
+  "为什么报出": "`pmd` 在 F 里赋自页表读取，可能处于任何状态（代理）",
+  "在现有主表里": false
+ },
+ {
+  "id": "D005",
+  "构建": "powerpc",
+  "架构实现": "set_pmd_at（arch/powerpc/mm/book3s64/pgtable.c:115）",
+  "架构侧的检查": "第 126 行 WARN_ON(!(pmd_leaf(pmd)))",
+  "架构实现源码": "  116  \t\tpmd_t *pmdp, pmd_t pmd)\n  117  {\n  118  #ifdef CONFIG_DEBUG_VM\n  119  \t/*\n  120  \t * Make sure hardware valid bit is not set. We don't do\n  121  \t * tlb flush for this update.\n  122  \t */\n  123  \n  124  \tWARN_ON(pte_hw_valid(pmd_pte(*pmdp)) && !pte_protnone(pmd_pte(*pmdp)));\n  125  \tassert_spin_locked(pmd_lockptr(mm, pmdp));\n  126  \tWARN_ON(!(pmd_leaf(pmd)));\n  127  #endif\n  128  \ttrace_hugepage_set_pmd(addr, pmd_val(pmd));\n  129  \tpage_table_check_pmd_set(mm, addr, pmdp, pmd);",
+  "公共调用点": "fs/proc/task_mmu.c:2583，在 make_uffd_wp_pmd() 里（直接）",
+  "实参": {
+   "pmd": "pmd"
+  },
+  "公共调用点源码": " 2569  \t\t}\n 2570  \t}\n 2571  \n 2572  \treturn categories;\n 2573  }\n 2574  \n 2575  static void make_uffd_wp_pmd(struct vm_area_struct *vma,\n 2576  \t\t\t     unsigned long addr, pmd_t *pmdp)\n 2577  {\n 2578  \tpmd_t old, pmd = *pmdp;\n 2579  \n 2580  \tif (pmd_present(pmd)) {\n 2581  \t\told = pmdp_invalidate_ad(vma, addr, pmdp);\n 2582  \t\tpmd = pmd_mkuffd(old);\n 2583  \t\tset_pmd_at(vma->vm_mm, addr, pmdp, pmd);\n 2584  \t} else if (pmd_is_migration_entry(pmd)) {\n 2585  \t\tpmd = pmd_swp_mkuffd(pmd);\n 2586  \t\tset_pmd_at(vma->vm_mm, addr, pmdp, pmd);\n 2587  \t}",
+  "调用点前的守卫": [],
+  "为什么报出": "`pmd` 在 F 里赋自页表读取，可能处于任何状态（代理）",
+  "在现有主表里": false
+ },
+ {
+  "id": "D006",
+  "构建": "powerpc",
+  "架构实现": "set_pmd_at（arch/powerpc/mm/book3s64/pgtable.c:115）",
+  "架构侧的检查": "第 126 行 WARN_ON(!(pmd_leaf(pmd)))",
+  "架构实现源码": "  116  \t\tpmd_t *pmdp, pmd_t pmd)\n  117  {\n  118  #ifdef CONFIG_DEBUG_VM\n  119  \t/*\n  120  \t * Make sure hardware valid bit is not set. We don't do\n  121  \t * tlb flush for this update.\n  122  \t */\n  123  \n  124  \tWARN_ON(pte_hw_valid(pmd_pte(*pmdp)) && !pte_protnone(pmd_pte(*pmdp)));\n  125  \tassert_spin_locked(pmd_lockptr(mm, pmdp));\n  126  \tWARN_ON(!(pmd_leaf(pmd)));\n  127  #endif\n  128  \ttrace_hugepage_set_pmd(addr, pmd_val(pmd));\n  129  \tpage_table_check_pmd_set(mm, addr, pmdp, pmd);",
+  "公共调用点": "fs/proc/task_mmu.c:2586，在 make_uffd_wp_pmd() 里（直接）",
+  "实参": {
+   "pmd": "pmd"
+  },
+  "公共调用点源码": " 2572  \treturn categories;\n 2573  }\n 2574  \n 2575  static void make_uffd_wp_pmd(struct vm_area_struct *vma,\n 2576  \t\t\t     unsigned long addr, pmd_t *pmdp)\n 2577  {\n 2578  \tpmd_t old, pmd = *pmdp;\n 2579  \n 2580  \tif (pmd_present(pmd)) {\n 2581  \t\told = pmdp_invalidate_ad(vma, addr, pmdp);\n 2582  \t\tpmd = pmd_mkuffd(old);\n 2583  \t\tset_pmd_at(vma->vm_mm, addr, pmdp, pmd);\n 2584  \t} else if (pmd_is_migration_entry(pmd)) {\n 2585  \t\tpmd = pmd_swp_mkuffd(pmd);\n 2586  \t\tset_pmd_at(vma->vm_mm, addr, pmdp, pmd);\n 2587  \t}\n 2588  }\n 2589  #endif /* CONFIG_TRANSPARENT_HUGEPAGE */\n 2590  ",
+  "调用点前的守卫": [],
+  "为什么报出": "`pmd` 在 F 里赋自页表读取，可能处于任何状态（代理）",
+  "在现有主表里": false
+ },
+ {
+  "id": "D007",
+  "构建": "powerpc",
+  "架构实现": "set_pmd_at（arch/powerpc/mm/book3s64/pgtable.c:115）",
+  "架构侧的检查": "第 126 行 WARN_ON(!(pmd_leaf(pmd)))",
+  "架构实现源码": "  116  \t\tpmd_t *pmdp, pmd_t pmd)\n  117  {\n  118  #ifdef CONFIG_DEBUG_VM\n  119  \t/*\n  120  \t * Make sure hardware valid bit is not set. We don't do\n  121  \t * tlb flush for this update.\n  122  \t */\n  123  \n  124  \tWARN_ON(pte_hw_valid(pmd_pte(*pmdp)) && !pte_protnone(pmd_pte(*pmdp)));\n  125  \tassert_spin_locked(pmd_lockptr(mm, pmdp));\n  126  \tWARN_ON(!(pmd_leaf(pmd)));\n  127  #endif\n  128  \ttrace_hugepage_set_pmd(addr, pmd_val(pmd));\n  129  \tpage_table_check_pmd_set(mm, addr, pmdp, pmd);",
+  "公共调用点": "mm/debug_vm_pgtable.c:246，在 pmd_advanced_tests() 里（直接）",
+  "实参": {
+   "pmd": "pmd"
+  },
+  "公共调用点源码": "  232  \t/*\n  233  \t * flush_dcache_page() is called after set_pmd_at() to clear\n  234  \t * PG_arch_1 for the page on ARM64. The page flag isn't cleared\n  235  \t * when it's released and page allocation check will fail when\n  236  \t * the page is allocated again. For architectures other than ARM64,\n  237  \t * the unexpected overhead of cache flushing is acceptable.\n  238  \t */\n  239  \tpr_debug(\"Validating PMD advanced\\n\");\n  240  \t/* Align the address wrt HPAGE_PMD_SIZE */\n  241  \tvaddr &= HPAGE_PMD_MASK;\n  242  \n  243  \tpgtable_trans_huge_deposit(args->mm, args->pmdp, args->start_ptep);\n  244  \n  245  \tpmd = pfn_pmd(args->pmd_pfn, args->page_prot);\n  246  \tset_pmd_at(args->mm, vaddr, args->pmdp, pmd);\n  247  \tflush_dcache_page(page);\n  248  \tpmdp_set_wrprotect(args->mm, vaddr, args->pmdp);\n  249  \tpmd = pmdp_get(args->pmdp);\n  250  \tWARN_ON(pmd_write(pmd));",
+  "调用点前的守卫": [
+   "提前返回：!has_transparent_hugepage()",
+   "提前返回：!page"
+  ],
+  "为什么报出": "`pmd` 在 F 里赋自页表读取，可能处于任何状态（代理）",
+  "在现有主表里": false
+ },
+ {
+  "id": "D008",
+  "构建": "powerpc",
+  "架构实现": "set_pmd_at（arch/powerpc/mm/book3s64/pgtable.c:115）",
+  "架构侧的检查": "第 126 行 WARN_ON(!(pmd_leaf(pmd)))",
+  "架构实现源码": "  116  \t\tpmd_t *pmdp, pmd_t pmd)\n  117  {\n  118  #ifdef CONFIG_DEBUG_VM\n  119  \t/*\n  120  \t * Make sure hardware valid bit is not set. We don't do\n  121  \t * tlb flush for this update.\n  122  \t */\n  123  \n  124  \tWARN_ON(pte_hw_valid(pmd_pte(*pmdp)) && !pte_protnone(pmd_pte(*pmdp)));\n  125  \tassert_spin_locked(pmd_lockptr(mm, pmdp));\n  126  \tWARN_ON(!(pmd_leaf(pmd)));\n  127  #endif\n  128  \ttrace_hugepage_set_pmd(addr, pmd_val(pmd));\n  129  \tpage_table_check_pmd_set(mm, addr, pmdp, pmd);",
+  "公共调用点": "mm/debug_vm_pgtable.c:258，在 pmd_advanced_tests() 里（直接）",
+  "实参": {
+   "pmd": "pmd"
+  },
+  "公共调用点源码": "  244  \n  245  \tpmd = pfn_pmd(args->pmd_pfn, args->page_prot);\n  246  \tset_pmd_at(args->mm, vaddr, args->pmdp, pmd);\n  247  \tflush_dcache_page(page);\n  248  \tpmdp_set_wrprotect(args->mm, vaddr, args->pmdp);\n  249  \tpmd = pmdp_get(args->pmdp);\n  250  \tWARN_ON(pmd_write(pmd));\n  251  \tpmdp_huge_get_and_clear(args->mm, vaddr, args->pmdp);\n  252  \tpmd = pmdp_get(args->pmdp);\n  253  \tWARN_ON(!pmd_none(pmd));\n  254  \n  255  \tpmd = pfn_pmd(args->pmd_pfn, args->page_prot);\n  256  \tpmd = pmd_wrprotect(pmd);\n  257  \tpmd = pmd_mkclean(pmd);\n  258  \tset_pmd_at(args->mm, vaddr, args->pmdp, pmd);\n  259  \tflush_dcache_page(page);\n  260  \tpmd = pmd_mkwrite(pmd, args->vma);\n  261  \tpmd = pmd_mkdirty(pmd);\n  262  \tpmdp_set_access_flags(args->vma, vaddr, args->pmdp, pmd, 1);",
+  "调用点前的守卫": [
+   "提前返回：!has_transparent_hugepage()",
+   "提前返回：!page"
+  ],
+  "为什么报出": "`pmd` 在 F 里赋自页表读取，可能处于任何状态（代理）",
+  "在现有主表里": false
+ },
+ {
+  "id": "D009",
+  "构建": "powerpc",
+  "架构实现": "pmdp_set_access_flags（arch/powerpc/mm/book3s64/pgtable.c:59）",
+  "架构侧的检查": "第 64 行 WARN_ON(!pmd_trans_huge(*pmdp))",
+  "架构实现源码": "   54   * fault path when we don't hit any of the major fault cases, ie, a minor\n   55   * update of _PAGE_ACCESSED, _PAGE_DIRTY, etc... The generic code will have\n   56   * handled those two for us, we additionally deal with missing execute\n   57   * permission here on some processors\n   58   */\n   59  int pmdp_set_access_flags(struct vm_area_struct *vma, unsigned long address,\n   60  \t\t\t  pmd_t *pmdp, pmd_t entry, int dirty)\n   61  {\n   62  \tint changed;\n   63  #ifdef CONFIG_DEBUG_VM\n   64  \tWARN_ON(!pmd_trans_huge(*pmdp));\n   65  \tassert_spin_locked(pmd_lockptr(vma->vm_mm, pmdp));\n   66  #endif\n   67  \tchanged = !pmd_same(*(pmdp), entry);",
+  "公共调用点": "mm/debug_vm_pgtable.c:262，在 pmd_advanced_tests() 里（直接）",
+  "实参": {
+   "pmdp": "args->pmdp"
+  },
+  "公共调用点源码": "  248  \tpmdp_set_wrprotect(args->mm, vaddr, args->pmdp);\n  249  \tpmd = pmdp_get(args->pmdp);\n  250  \tWARN_ON(pmd_write(pmd));\n  251  \tpmdp_huge_get_and_clear(args->mm, vaddr, args->pmdp);\n  252  \tpmd = pmdp_get(args->pmdp);\n  253  \tWARN_ON(!pmd_none(pmd));\n  254  \n  255  \tpmd = pfn_pmd(args->pmd_pfn, args->page_prot);\n  256  \tpmd = pmd_wrprotect(pmd);\n  257  \tpmd = pmd_mkclean(pmd);\n  258  \tset_pmd_at(args->mm, vaddr, args->pmdp, pmd);\n  259  \tflush_dcache_page(page);\n  260  \tpmd = pmd_mkwrite(pmd, args->vma);\n  261  \tpmd = pmd_mkdirty(pmd);\n  262  \tpmdp_set_access_flags(args->vma, vaddr, args->pmdp, pmd, 1);\n  263  \tpmd = pmdp_get(args->pmdp);\n  264  \tWARN_ON(!(pmd_write(pmd) && pmd_dirty(pmd)));\n  265  \tpmdp_huge_get_and_clear_full(args->vma, vaddr, args->pmdp, 1);\n  266  \tpmd = pmdp_get(args->pmdp);",
+  "调用点前的守卫": [
+   "提前返回：!has_transparent_hugepage()",
+   "提前返回：!page"
+  ],
+  "为什么报出": "`*args->pmdp` 直接读自页表，可能处于任何状态（代理）",
+  "在现有主表里": false
+ },
+ {
+  "id": "D010",
+  "构建": "powerpc",
+  "架构实现": "set_pmd_at（arch/powerpc/mm/book3s64/pgtable.c:115）",
+  "架构侧的检查": "第 126 行 WARN_ON(!(pmd_leaf(pmd)))",
+  "架构实现源码": "  116  \t\tpmd_t *pmdp, pmd_t pmd)\n  117  {\n  118  #ifdef CONFIG_DEBUG_VM\n  119  \t/*\n  120  \t * Make sure hardware valid bit is not set. We don't do\n  121  \t * tlb flush for this update.\n  122  \t */\n  123  \n  124  \tWARN_ON(pte_hw_valid(pmd_pte(*pmdp)) && !pte_protnone(pmd_pte(*pmdp)));\n  125  \tassert_spin_locked(pmd_lockptr(mm, pmdp));\n  126  \tWARN_ON(!(pmd_leaf(pmd)));\n  127  #endif\n  128  \ttrace_hugepage_set_pmd(addr, pmd_val(pmd));\n  129  \tpage_table_check_pmd_set(mm, addr, pmdp, pmd);",
+  "公共调用点": "mm/debug_vm_pgtable.c:271，在 pmd_advanced_tests() 里（直接）",
+  "实参": {
+   "pmd": "pmd"
+  },
+  "公共调用点源码": "  257  \tpmd = pmd_mkclean(pmd);\n  258  \tset_pmd_at(args->mm, vaddr, args->pmdp, pmd);\n  259  \tflush_dcache_page(page);\n  260  \tpmd = pmd_mkwrite(pmd, args->vma);\n  261  \tpmd = pmd_mkdirty(pmd);\n  262  \tpmdp_set_access_flags(args->vma, vaddr, args->pmdp, pmd, 1);\n  263  \tpmd = pmdp_get(args->pmdp);\n  264  \tWARN_ON(!(pmd_write(pmd) && pmd_dirty(pmd)));\n  265  \tpmdp_huge_get_and_clear_full(args->vma, vaddr, args->pmdp, 1);\n  266  \tpmd = pmdp_get(args->pmdp);\n  267  \tWARN_ON(!pmd_none(pmd));\n  268  \n  269  \tpmd = pmd_mkhuge(pfn_pmd(args->pmd_pfn, args->page_prot));\n  270  \tpmd = pmd_mkyoung(pmd);\n  271  \tset_pmd_at(args->mm, vaddr, args->pmdp, pmd);\n  272  \tflush_dcache_page(page);\n  273  \tpmdp_test_and_clear_young(args->vma, vaddr, args->pmdp);\n  274  \tpmd = pmdp_get(args->pmdp);\n  275  \tWARN_ON(pmd_young(pmd));",
+  "调用点前的守卫": [
+   "提前返回：!has_transparent_hugepage()",
+   "提前返回：!page"
+  ],
+  "为什么报出": "`pmd` 在 F 里赋自页表读取，可能处于任何状态（代理）",
+  "在现有主表里": false
+ }
+]

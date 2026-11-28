@@ -1,0 +1,52 @@
+[
+  {
+    "id": "D001",
+    "label": "不可能",
+    "reason": "mm/hugetlb.c:6048 已排除 huge_pte_none，6075 又让其余 !pte_present 的路径退出，因此到达 6200 时 vmf.orig_pte 必为 present。此后清 UFFD、置 dirty/young 都保留 arm64 判定 present 所用的 PTE_VALID/PTE_PRESENT_INVALID 位（arch/arm64/include/asm/pgtable.h:150、274、303、358），不会违反该断言。"
+  },
+  {
+    "id": "D002",
+    "label": "不可能",
+    "reason": "mm/huge_memory.c:5035 将同一 *pvmw->pmd 的 pmd_present 结果保存为 present，5039 只在该结果为真时调用。上游 page_vma_mapped_walk 已持有 PMD 锁（mm/page_vma_mapped.c:255），到调用前没有释放锁或改写 PMD，因此架构侧再次检查同一谓词仍为真。"
+  },
+  {
+    "id": "D003",
+    "label": "不可能",
+    "reason": "clear_soft_dirty_pmd 只在 pmd_trans_huge_lock 成功且仍持锁时被调用（fs/proc/task_mmu.c:1779、1782）；对 present PMD，该锁路径要求 pmd_trans_huge 为真（include/linux/huge_mm.h:446；mm/huge_memory.c:2978）。powerpc 的 THP 带 _PAGE_PTE，后续写保护、置 dirty/young 和清 soft-dirty 均保留该位，而 pmd_leaf 只检查该位（arch/powerpc/include/asm/book3s/64/pgtable.h:268、1052），故 1757 的实参一定满足断言。"
+  },
+  {
+    "id": "D004",
+    "label": "不可能",
+    "reason": "powerpc 的迁移 PMD 也带 _PAGE_PTE：softleaf_to_pmd 经交换项转换，最终由 __swp_entry_to_pte 显式置该位（include/linux/leafops.h:120；arch/powerpc/include/asm/book3s/64/pgtable.h:658）。1759 的 pmd_swp_clear_soft_dirty 只清 _PAGE_SWP_SOFT_DIRTY，保留 _PAGE_PTE（该架构头文件:681、1066），所以 1760 处只测试 _PAGE_PTE 的 pmd_leaf 仍为真，不要求该项 present。"
+  },
+  {
+    "id": "D005",
+    "label": "不可能",
+    "reason": "调用者先通过 pmd_trans_huge_lock 并持锁调用本函数（fs/proc/task_mmu.c:2824、2855），因此 present 分支处理的是带 _PAGE_PTE 的 THP。pmdp_invalidate_ad 返回失效前的项（mm/pgtable-generic.c:212；arch/powerpc/mm/book3s64/pgtable.c:161），本版本 powerpc 的 pmd_mkuffd 使用原样返回的通用实现（include/asm-generic/pgtable_uffd.h:37），故 2583 的实参保留 _PAGE_PTE，满足 pmd_leaf。"
+  },
+  {
+    "id": "D006",
+    "label": "不可能",
+    "reason": "该分支处理迁移 PMD（fs/proc/task_mmu.c:2584），而 powerpc 的迁移项构造通过 __swp_entry_to_pmd、__swp_entry_to_pte 设置 _PAGE_PTE（arch/powerpc/include/asm/book3s/64/pgtable.h:658）。本版本 powerpc 的 pmd_swp_mkuffd 使用原样返回的通用实现（include/asm-generic/pgtable_uffd.h:67），因此 2586 处仍满足只检查 _PAGE_PTE 的 pmd_leaf（arch/powerpc/include/asm/book3s/64/pgtable.h:268）。"
+  },
+  {
+    "id": "D007",
+    "label": "不可能",
+    "reason": "mm/debug_vm_pgtable.c:245 的 pmd 来自 pfn_pmd，powerpc 的该构造器直接调用 __pmd_mkhuge（arch/powerpc/mm/book3s64/pgtable.c:237）。可达的 radix THP 路径设置 _PAGE_PTE（arch/powerpc/include/asm/book3s/64/radix.h:270），hash THP 路径设置 _PAGE_PTE|H_PAGE_THP_HUGE（arch/powerpc/include/asm/book3s/64/hash-64k.h:266），所以 246 处满足只检查 _PAGE_PTE 的 pmd_leaf。"
+  },
+  {
+    "id": "D008",
+    "label": "不可能",
+    "reason": "mm/debug_vm_pgtable.c:255 重新用 pfn_pmd 构造 pmd，powerpc 构造器已设置 _PAGE_PTE（arch/powerpc/mm/book3s64/pgtable.c:237）。256、257 的 pmd_wrprotect 和 pmd_mkclean 分别只清 _PAGE_WRITE、_PAGE_DIRTY（arch/powerpc/include/asm/book3s/64/pgtable.h:573、583、1052），不会清 _PAGE_PTE，因此 258 处 pmd_leaf 为真。"
+  },
+  {
+    "id": "D009",
+    "label": "不可能",
+    "reason": "此前清空的 PMD 已在 mm/debug_vm_pgtable.c:258 重建，实参来自 pfn_pmd，且 page_prot 在 1158 初始化为 vm_get_page_prot(VM_ACCESS_FLAGS)，带 _PAGE_PRESENT。powerpc 构造器还设置 radix 所需的 _PAGE_PTE 或 hash 所需的 _PAGE_PTE|H_PAGE_THP_HUGE（arch/powerpc/mm/book3s64/pgtable.c:243），满足本架构的 pmd_trans_huge 定义（arch/powerpc/include/asm/book3s/64/pgtable.h:1213）。258 至 262 没有清除这些位，外层还持有 PMD 锁（mm/debug_vm_pgtable.c:1347），因此 *args->pmdp 在调用时仍为 THP。"
+  },
+  {
+    "id": "D010",
+    "label": "不可能",
+    "reason": "mm/debug_vm_pgtable.c:269 的 pfn_pmd 已构造带 _PAGE_PTE 的项；powerpc 的 pmd_mkhuge 只是校验后原样返回（arch/powerpc/mm/book3s64/pgtable.c:237；arch/powerpc/include/asm/book3s/64/pgtable.h:1269）。270 的 pmd_mkyoung 只增加 _PAGE_ACCESSED（该架构头文件:611、1055），不改变 _PAGE_PTE，所以 271 处的 pmd_leaf 必为真。"
+  }
+]

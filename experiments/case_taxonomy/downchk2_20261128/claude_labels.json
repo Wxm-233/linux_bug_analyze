@@ -1,0 +1,12 @@
+[
+ {"id": "D002", "label": "不可能", "reason": "do_huge_pmd_wp_page 先在锁内检查 pmd_same(*vmf->pmd, orig_pmd)，orig_pmd 是写保护缺页的大页项（排除了大零页），powerpc 上带 _PAGE_PTE，pmd_trans_huge 为真。"},
+ {"id": "D003", "label": "不可能", "reason": "move_huge_pud 只在 move_page_tables 判过 pud_trans_huge(*old_pud)（mm/mremap.c:844）之后调用，持独占 mmap 锁；pud = *old_pud 是大页项，pud_leaf 为真。"},
+ {"id": "D004", "label": "不可能", "reason": "pagemap_pmd_range_thp 在 pmd_trans_huge_lock 成功后调用，present 分支里是 THP 大页项，powerpc 的 pmd_leaf 只看 _PAGE_PTE，为真。规则只认 present、不认 trans_huge→leaf。"},
+ {"id": "D005", "label": "不可能", "reason": "follow_pmd_mask 在锁内判过 pmd_leaf(pmdval) 才调用 follow_huge_pmd（mm/gup.c:937 前），follow_huge_pmd 里重读的 *pmd 仍在同一把锁下。"},
+ {"id": "D006", "label": "不可能", "reason": "copy_huge_pmd 在 !pmd_trans_huge(pmd) 时提前返回；powerpc 上 trans_huge 蕴含带 _PAGE_PTE，pmd_leaf 为真。规则缺 trans_huge→leaf 的蕴含。"},
+ {"id": "D007", "label": "不可能", "reason": "move_pages_huge_pmd 在 !pmd_trans_huge(src_pmdval) 时提前返回，同上，pmd_leaf 为真。"},
+ {"id": "D008", "label": "不可能", "reason": "collapse_huge_page 在 mmap 写锁下经 find_pmd_or_thp_or_none 确认 pmd 指向 PTE 页表（不是 THP）后才 collapse；通用实现也有同样断言，是所有架构共同的约定。"},
+ {"id": "D009", "label": "不可能", "reason": "try_collapse_pte_mapped_thp 前面经 find_pmd_or_thp_or_none 拿到指向页表的 pmd，并在锁内用 pmd_same 复核；不会是大页。"},
+ {"id": "D010", "label": "不可能", "reason": "retract_page_tables 在锁内 check_pmd_state(pmd) != SCAN_SUCCEED 时提前返回，SCAN_SUCCEED 意味着 pmd 指向 PTE 页表，不是 trans_huge。"},
+ {"id": "D011", "label": "不可能", "reason": "页表自测里前面用 set_pud_at 写入了大页项并做了 access_flags，到这里仍在位。"}
+]
