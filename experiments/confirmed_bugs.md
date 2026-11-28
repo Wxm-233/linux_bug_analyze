@@ -291,4 +291,12 @@
   - **来历**：
     - 2016 年 Russell King 的 Keystone2 kexec 系列（《kexec: allow architectures to override boot mapping》）把这个函数里的 `pfn_to_page` 改成了 `boot_pfn_to_page`，“相关问题”里的真实地址和别名地址错位就是从这里开始的。当时 Baoquan He 的回复只讨论了命名；
     - 同一系列里，Russell King 为 LPAE 把 `paddr_vmcoreinfo_note()` 改成了返回 `phys_addr_t`，但没有改这个函数的 `unsigned long` 形参。
+- **补丁（2026-11-28 写好，本地验证过，未发送）**：`case_taxonomy/crashfix_20261128/0001-kexec-use-phys_addr_t-in-generic-crash_free_reserved_phys_range.patch`。
+  - 改动：通用版本的形参和循环变量改成 `phys_addr_t`，页帧号用 `PHYS_PFN()`；
+  - 验证（kbuild 变异，QEMU）：
+    - arm 保留区在 4GB 以上：HighMem +16384、低端内存不变；
+    - arm 保留区在 4GB 以下：改前、改后一致；
+    - x86_64：和改前一样；
+  - 签名是占位符，要用户换成自己的；
+  - 收件人见那个目录的 README（get_maintainer：KEXEC 维护者，以及 kexec 和 LKML 两个列表）。
 - **未对外报告**。

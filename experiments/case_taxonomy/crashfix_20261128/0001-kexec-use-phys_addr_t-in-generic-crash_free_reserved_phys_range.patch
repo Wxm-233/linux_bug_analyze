@@ -1,0 +1,50 @@
+From: <your name> <your email>
+Subject: [PATCH] kexec: use phys_addr_t in generic crash_free_reserved_phys_range()
+
+The generic crash_free_reserved_phys_range() takes the range as
+unsigned long, but its only caller, __crash_shrink_memory(), passes
+resource_size_t values from crashk_res / crashk_low_res. On 32-bit
+architectures with a 64-bit phys_addr_t that do not provide their own
+helper (e.g. ARM with LPAE), a crash kernel region above 4GiB is then
+truncated to its low 32 bits when /sys/kernel/kexec_crash_size is
+shrunk: free_reserved_page() is called on unrelated low-memory pages,
+while the pages that were actually released from the reservation stay
+reserved forever.
+
+This was observed on QEMU (virt, cortex-a15, ARM_LPAE, 6G) with
+"mem=1G@0x40000000 mem=512M@0x140000000 crashkernel=64M@0x150000000":
+after "echo 0 > /sys/kernel/kexec_crash_size" the HighMem zone's
+managed page count stayed unchanged, while the low-memory zone grew by
+16384 pages (64MiB), i.e. the pages at 0x50000000-0x53ffffff were
+"freed" instead of 0x150000000-0x153ffffff. x86_64 with the same layout
+behaves correctly.
+
+Use phys_addr_t for the range and the loop variable, and PHYS_PFN() to
+derive the PFN.
+
+Fixes: c0bb9e45f3a7 ("kdump: Allow shrinking of kdump region to be overridden")
+Signed-off-by: <your name> <your email>
+---
+ include/linux/kexec.h | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+--- a/include/linux/kexec.h
++++ b/include/linux/kexec.h
+@@ -498,12 +498,12 @@ static inline phys_addr_t boot_phys_to_p
+ #endif
+ 
+ #ifndef crash_free_reserved_phys_range
+-static inline void crash_free_reserved_phys_range(unsigned long begin, unsigned long end)
++static inline void crash_free_reserved_phys_range(phys_addr_t begin, phys_addr_t end)
+ {
+-	unsigned long addr;
++	phys_addr_t addr;
+ 
+ 	for (addr = begin; addr < end; addr += PAGE_SIZE)
+-		free_reserved_page(boot_pfn_to_page(addr >> PAGE_SHIFT));
++		free_reserved_page(boot_pfn_to_page(PHYS_PFN(addr)));
+ }
+ #endif
+ 
+-- 
+2.43.0
