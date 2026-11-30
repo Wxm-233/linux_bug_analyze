@@ -1,0 +1,5 @@
+候选 1：可能 —— 在启用 Intel VT-d、Trace Hub PCI 设备使用 DMA 翻译域的 x86_64 机器上，选择 MSU sink 模式后，`GFP_KERNEL` 分配可经 `iommu_dma_alloc_remap()` 返回 `vmap` 地址，单页分配也一样。此时 `virt_addr_valid(block)` 为假，`CONFIG_DEBUG_SG=y` 会使 `sg_set_buf()` 触发 BUG。[DMA 分配实现](https://code.googlesource.com/linux/torvalds/linux/+/68ff4a3ccda9f98c74f23c70c8c7c581f9eee931/drivers/iommu/dma-iommu.c)
+
+候选 2：可能 —— 在带 PCIe、启用 SMMU 翻译的 arm64 平台上接入 Arbel 原生／MemFree 或 Sinai HCA，coherent ICM 的可睡眠分配可返回非直接映射地址。`CONFIG_DEBUG_SG=y` 时这里会 BUG；排除 `__GFP_HIGHMEM` 和检查页内偏移均不能排除 DMA 重映射。[设备初始化](https://github.com/torvalds/linux/blob/master/drivers/infiniband/hw/mthca/mthca_main.c)、[DMA 分配实现](https://raw.githubusercontent.com/torvalds/linux/refs/heads/master/drivers/iommu/dma-iommu.c)
+
+候选 3：可能 —— 例如 arm64、`CONFIG_VIRTIO_NET=y`，设备协商 `VIRTIO_F_ACCESS_PLATFORM` 并启用 AF_XDP 零拷贝时，静态 `xsk_hdr` 位于非直接映射的内核镜像中。在该地址落入 vmalloc 范围的布局下，现有检查会先触发 WARN、返回 `DMA_MAPPING_ERROR`，使绑定以 `-ENOMEM` 失败，无需开启 `CONFIG_DEBUG_VIRTUAL`；这里不能归因于无映射分支的 `virt_to_phys()`，因为前面的 `dma_dev` 检查会挡住该分支。[上游问题说明](https://lists.openwall.net/linux-kernel/2026/11/07/435)

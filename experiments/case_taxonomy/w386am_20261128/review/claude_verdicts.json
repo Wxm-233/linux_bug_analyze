@@ -1,0 +1,13 @@
+{"reviewer": "Claude", "written_before_codex": true, "review_set_sha256": "d07ebf48314234fab8e6175e765fcfe60509935a6c656344baa2fdae20f3c747", "verdicts": [
+ {"n": 1, "F": "drivers/vfio/platform/reset/vfio_platform_calxedaxgmac.c", "iface": "ioremap", "verdict": "不可能", "why": "reg->addr 来自 platform 资源的 res->start，本身就是 32 位的 resource_size_t，没有高位可丢；且只用于 Calxeda ARM。"},
+ {"n": 2, "F": "drivers/acpi/apei/einj-core.c:__einj_error_trigger", "iface": "ioremap_cache", "verdict": "可能", "why": "弱、依赖平台：trigger_paddr 是固件给的 64 位地址，不检查 4G 以上；request_mem_region 和 ioremap_cache 都用截断后的地址。只在错误注入（调试功能）里用。"},
+ {"n": 3, "F": "drivers/net/ethernet/qlogic/qed/qed_main.c:qed_init_pci", "iface": "ioremap_wc", "verdict": "不可能", "why": "db_phys_addr = pci_resource_start()，PCI 核心在 32 位 resource_size_t 下已经不接受 4G 以上的 BAR。"},
+ {"n": 4, "F": "drivers/iio/adc/stm32-dfsdm-core.c:stm32_dfsdm_parse_of", "iface": "div_u64_rem", "verdict": "不可能", "why": "时钟频率除以 SPI 频率，商最多几百，后面还检查 2..256；而且是 ARM 驱动。"},
+ {"n": 5, "F": "drivers/video/fbdev/geode/gxfb_core.c:gxfb_probe", "iface": "native_read_msr", "verdict": "不可能", "why": "只用 MSR 的第 3 位，高 32 位丢掉不影响。"},
+ {"n": 6, "F": "fs/btrfs/ioctl.c:btrfs_ioctl_get_csums", "iface": "clear_user", "verdict": "不可能", "why": "buf_limit = min(buf_size, GET_CSUMS_BUF_MAX = 16M)。"},
+ {"n": 7, "F": "drivers/gpu/drm/nouveau/nvkm/subdev/pci/agp.c:nvkm_agp_ctor", "iface": "arch_phys_wc_add", "verdict": "不可能", "why": "AGP 窗口大小 aper_size MB；i386 上窗口在 4G 以下，大小不会到 4G。"},
+ {"n": 8, "F": "drivers/net/ethernet/brocade/bna/bnad.c:bnad_init", "iface": "ioremap", "verdict": "不可能", "why": "mmio_start = pci_resource_start()，同第 3 条。"},
+ {"n": 9, "F": "drivers/usb/early/xhci-dbc.c:xdbc_init", "iface": "ioremap", "verdict": "可能", "why": "依赖平台：xhci_start 是早期直接从配置空间读出的 64 位 BAR（xdbc_map_pci_mmio），没有经过 PCI 核心的 4G 检查；固件把 xHCI 的 64 位 BAR 放到 4G 以上时，early_ioremap 和这里的 ioremap 都映射截断后的地址。"},
+ {"n": 10, "F": "drivers/cpufreq/pcc-cpufreq.c:pcc_cpufreq_evaluate", "iface": "ioremap", "verdict": "说不清", "why": "ACPI PCCH 资源的 64 位 minimum 不检查就映射；但 PCC 共享内存通常在 4G 以下的固件保留区。"},
+ {"n": 11, "F": "drivers/platform/x86/intel/pmc/core.c:get_primary_reg_base", "iface": "ioremap", "verdict": "说不清", "why": "地址来自 ACPI LPIT 的残留计数器地址，不检查；实际平台上 PWRMBASE 在 4G 以下。"},
+ {"n": 12, "F": "drivers/acpi/apei/erst.c:erst_init", "iface": "ioremap_cache", "verdict": "可能", "why": "弱、依赖平台：错误记录存储区地址由固件给出，64 位，不检查 4G 以上；request_mem_region 和 ioremap_cache 都用截断后的地址。"}]}

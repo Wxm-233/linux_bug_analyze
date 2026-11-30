@@ -299,4 +299,81 @@
     - x86_64：和改前一样；
   - 签名是占位符，要用户换成自己的；
   - 收件人见那个目录的 README（get_maintainer：KEXEC 维护者，以及 kexec 和 LKML 两个列表）。
-- **未对外报告**。
+- **已由用户发出（2026-11-28 16:19 +0800）**：
+  - 发送方式：用户在 WSL 里用 `git send-email` 发送，SMTP 返回 250；
+  - 补丁：基于主线 `7cd8495c0f16`，本地提交 `11cc72722283`，`/root/work/sendpatch` 的 `crashfix-phys-addr` 分支；
+  - 标题：`[PATCH] kexec: use phys_addr_t in generic crash_free_reserved_phys_range()`；
+  - Message-ID：`<20261128081908.391-1-1045704958@qq.com>`；
+  - To（12 人，由 get_maintainer 生成）：
+    - KEXEC 维护者 Andrew Morton、Baoquan He、Mike Rapoport、Pasha Tatashin、Pratyush Yadav；
+    - 近期改过这段代码的 Shradha Gupta、Thomas Huth、Sourabh Jain、Pingfan Liu；
+    - Fixes 提交的作者 Benjamin Herrenschmidt、Anton Blanchard；
+    - 用户自己。
+  - Cc：kexec、LKML、Russell King、linux-arm-kernel。
+  - 发出前先发给自己试过一次，用导出的 .eml 逐字节核对补丁一致、制表符完好。
+  - 退信：只有 anton@samba.org 一个，对方服务器拒收 qq.com（`550 disposable mail domains forbidden`）。他是 Fixes 提交（2011）的作者，不影响审阅；其他收件人没有收到退信。piliu@redhat.com 自动回复“邮箱已停用”（近期改过这段代码的人，不是维护者），不影响。
+  - **注意**：QQ 的 SMTP 会改写 Message-ID。收件方看到的 v1 Message-ID 是 `<tencent_0EE98A1C2110785434DE9692533FF737DD07@qq.com>`（见 Mike 回信的 In-Reply-To），不是上面 git send-email 生成的那个。
+- **审阅（2026-11-29 11:59 +0200）**：
+  - KEXEC 维护者 Mike Rapoport 回复（Message-ID `<awv3eVjAiS-5bdk2@kernel.org>`）：“Other than nits in the changelog the patch looks good, thanks!”。没有给出正式的 Reviewed-by 标签。
+  - 他对提交说明提了两个问题：
+    - “do not provide their own helper”指哪个 helper？答：自己实现 `crash_free_reserved_phys_range()` 的只有 arm64、powerpc、s390，其余架构用 `<linux/kexec.h>` 里的通用版；
+    - x86_64 和这件事有什么关系？答：只是作对照，无关，v2 删掉。
+- **用户回信并发出 v2（2026-11-29 18:28 +0800）**：在 WSL 里用 `git send-email` 发出，两封都返回 250，原件在 `提交/v2/`。
+  - 回信：Message-ID `<20261129102804.1007-1-1045704958@qq.com>`，In-Reply-To 是 Mike 那封信，收件人同他那封信。
+  - v2：`[PATCH v2] kexec: use phys_addr_t in generic crash_free_reserved_phys_range()`，Message-ID `<20261129102809.1022-1-1045704958@qq.com>`（QQ 可能改写）。
+    - 只改了提交说明，代码和 v1 相同；
+    - checkpatch 0 错误 0 警告；
+    - 作为新线程发出，`---` 下有 v2 改动和 v1 的 lore 链接；
+    - To 是 Andrew Morton、Baoquan He、Mike Rapoport，其余同 v1。
+  - 退信：回信和 v2 都只被 anton@samba.org 退回（smtp.samba.org 拒收 qq.com，同 v1），其他收件人和三个列表没有退信。
+  - 没有核实的一点：powerpc 自己那份实现的参数也是 `unsigned long`。如果 32 位 powerpc 开了 64 位物理地址，可能有同样的截断。没有写进回信。
+  - 等回复。
+
+## B-2026-11-28-3（一组）：x86_32 不开 PAE 时，固件或硬件给出的 4G 以上物理地址不检查就交给 ioremap，被截成 32 位（i386 位宽扫描线索，只有静态证据）
+
+- **确认**：2026-11-28，用户要求作为一组登记（“作为一组登记”）。**只有静态证据，没有动态验证**：QEMU 造不出“固件把这些区域放到 4G 以上”的场景，伪造只能证明 C 语言的截断规则（同 B-2026-11-20-2）。
+- **共同问题**：不开 PAE 的 x86_32 上没有选 `PHYS_ADDR_T_64BIT`，`phys_addr_t` 和 `resource_size_t` 都只有 32 位。下面几处拿到的是 64 位的物理地址，来自 ACPI 表、固件执行的 APEI 动作，或者直接从 PCI 配置空间读出的 BAR，**不检查能不能放进 32 位**，就交给 `ioremap`、`ioremap_cache`、`early_ioremap`、`request_mem_region` 这类形参为 32 位的函数。高位被丢掉，映射、读写的是截断后的低地址。
+- **位置**（`df2908090cda`；2026-11-28 核对 GitHub 主线 master，相同）：
+
+  | # | 位置 | 地址从哪里来 | 截断在哪 |
+  |---|---|---|---|
+  | 1 | `drivers/acpi/osl.c`，`acpi_os_read_memory()`（758 行）、`acpi_os_write_memory()`（789 行） | ACPICA 读写 SystemMemory 空间的 GAS 寄存器（`hwregs.c`、`hwgpe.c`，以及 CPPC 等），`acpi_physical_address` 在 i386 上是 u64 | `acpi_os_ioremap()` → `ioremap_cache()` |
+  | 2 | `drivers/acpi/apei/einj-core.c`，`__einj_error_trigger()`（429、438、459、469 行） | 固件执行 `ACPI_EINJ_GET_TRIGGER_TABLE` 返回的触发表地址（671 行） | `request_mem_region()`、`ioremap_cache()` |
+  | 3 | `drivers/acpi/apei/erst.c`，`erst_init()`（1243、1252 行） | 固件执行 `ACPI_ERST_GET_ERROR_RANGE` 返回的错误记录区地址（`erst_get_erange()` 403 行） | `request_mem_region()`、`ioremap_cache()` |
+  | 4 | `drivers/acpi/apei/bert.c`，`bert_init()`（150、157 行） | BERT 表的 `address` 字段 | `apei_resources_add()`、`ioremap_cache()` |
+  | 5 | `drivers/usb/early/xhci-dbc.c`，`xdbc_map_pci_mmio()`（65、86、88 行）和 `xdbc_init()`（982 行） | 早期直接从配置空间读出、拼上高 32 位的 64 位 BAR，没有经过 PCI 核心的检查 | `early_ioremap()`，之后 `ioremap()` |
+
+- **同一类、已经检查过的地方（说明作者知道这个隐患，只是没有统一处理）**：
+  - `drivers/acpi/osl.c` 的 `acpi_os_map_iomem()`（337 行）：`if (phys > ULONG_MAX)` 打印 “Cannot map memory that high” 并返回 NULL，与上面第 1 条同一文件；
+  - `drivers/edac/i3200_edac.c`、`x38_edac.c`、`ie31200_edac.c`：`if (u.mchbar != (resource_size_t)u.mchbar)`，报 “mmio space beyond accessible range” 并返回；
+  - 通过 PCI 核心取得的地址（`pci_resource_start()`）不受影响，因为 PCI 核心在 32 位 `resource_size_t` 下本来就不接受 4G 以上的 BAR。
+- **架构**：只有不开 PAE 的 x86_32（`i386_defconfig` 就是这样）。x86_64、开 PAE 的 x86_32 不受影响。相关配置在 i386 上都可以选：`ACPI_APEI`（含 `erst.o`、`bert.o`）、`ACPI_APEI_EINJ`、`EARLY_PRINTK_USB_XDBC`。i386 allmodconfig 里，`ACPI_APEI=y`、`EARLY_PRINTK_USB_XDBC=y`、`ACPI_APEI_EINJ=m`。
+- **触发**：上面这种内核跑在把相应区域放到 4G 以上的机器上：
+  - 第 1 条：FADT、GPE 块等 GAS 寄存器位于 SystemMemory 空间、地址在 4G 以上；
+  - 第 2～4 条：固件把 EINJ 触发表、ERST 错误记录区、BERT 区域放在 4G 以上；
+  - 第 5 条：固件把 xHCI 控制器的 64 位 BAR 放在 4G 以上，并且用 `earlyprintk=xdbc` 启动。
+- **后果**（读代码推断，没有验证）：
+  - 映射、读写截断后的低地址：读到错误的值，写到不相干的位置；
+  - 低地址落在已有资源或 RAM 上时，`request_mem_region()` 或 `ioremap()` 可能失败，功能只是不可用；
+  - 落在空洞里时会“成功”，后果取决于那里是什么。第 2 条是错误注入（调试功能），第 3 条是错误记录存储（pstore 后端），第 1 条是 ACPI 寄存器访问，影响较大。
+- **影响面**：很窄。不开 PAE 的 32 位内核本来就少，还要跑在把这些区域放到 4G 以上的较新机器上。
+- **证据**：
+  - `case_taxonomy/w386_20261128/`（i386 defconfig）：`acpi_os_ioremap` 簇，我判“可能（弱）”。当时 Codex 没有有效盲审；11-29 重做（`rereview_20261129`）判“说不清”（不知道 `asm/acpi.h` 是否覆盖默认实现，也没证明高地址可达）；
+  - `case_taxonomy/w386am_20261128/`（i386 allmodconfig）：审查 12 条。EINJ、ERST 两条我判“可能”。Codex 的判断：
+    - 11-28 那次提示中文乱码，它上网查了上游源码，判“可能（有条件）”；
+    - 11-29 用完整提示重做、只看片段，判“说不清”。理由是片段里没有 `trigger_paddr`、`erst_get_erange()` 的取值来源和校验，不是认为没有问题。这两处确实不检查，是在 `pae4g_upstream_20261128` 里对照本地源码和主线核实的；
+    - xhci-dbc 我判“可能”，Codex 两次分别判“可达性待证”（第一次截断已在 `early_ioremap`）和“说不清”（缺 `xhci_start` 的初始化和早期映射检查）；
+    - BERT 在新簇里，没被抽中审查；
+  - 只给代码片段的盲审，对这类依赖平台的问题几乎只判“说不清”：同一轮重做里，已登记的 B-2026-11-20-2（AMD）也被判“说不清”。所以盲审的“说不清”不作为反证；
+  - `case_taxonomy/pae4g_upstream_20261128/`：上游检索记录。
+- **发现路径**：类型或位宽失配的 i386 不开 PAE 扫描。规则同 widthscan 的 T-down：64 位实参传进 32 位形参，x86_64 上同一处不截断。先在 defconfig 上做（同时把 B-2026-11-20-2 自动报了回来），再扩到 allmodconfig。按两类分类属于**类型或位宽失配**，和 B-2026-11-20-2 是同一类。
+- **上游状态（2026-11-28 只读核对）**：
+  - 本地 git 历史：上面 5 个文件都没有和 4G、PAE、截断相关的修复；已有的检查是首次合入时就有的（osl.c 2005、EDAC 2008/2009/2014）；
+  - GitHub 主线 master：5 处都和 df 相同；APEI 公共层的 `apei_check_gar()` 只检查地址非零、宽度合法；
+  - lore（用户在浏览器窗格里通过 Anubis 检测后，我只读检索）：没找到报告或补丁。标题含 “non-PAE” 的 60 条都无关；xhci-dbc 有 2026-06 Umang Jain 的 RFC（`early_ioremap` 映射大小、能力结构越界，Mathias Nyman 回复过），不涉及 4G 以上的 BAR，但改的是同一个函数；
+  - **先例**：`000f6d588a8f`《of: address: Report error on resource bounds overflow》（2024-09，Thomas Weißschuh，Rob Herring 合入，`Cc: stable`）。它修的是设备树给出的 64 位地址在不开 PAE 时被截进 `resource_size_t`，用 `overflows_type()` 检查，放不下就返回 `-EOVERFLOW`。和这一组形状几乎一样。
+- **可能的修法（没写补丁）**：
+  - APEI 三处（第 2～4 条）：在第一次把地址交给 `request_mem_region()`、`apei_resources_add()` 之前，用 `overflows_type()` 或 `addr != (phys_addr_t)addr` 检查，放不下就返回错误；三处可以合成一个补丁；
+  - osl.c（第 1 条）：仿照同文件 `acpi_os_map_iomem()` 的 `phys > ULONG_MAX` 检查，或者用 `overflows_type()`；
+  - xhci-dbc（第 5 条）：在 `xdbc_map_pci_mmio()` 调用 `early_ioremap()` 之前检查。发之前要先和 2026-06 那组 RFC 对齐。
+- **状态**：未对外报告，没有写补丁。

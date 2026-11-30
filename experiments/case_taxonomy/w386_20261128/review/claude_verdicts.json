@@ -1,0 +1,11 @@
+{"reviewer": "Claude", "written_before_codex": true, "verdicts": [
+ {"n": 1, "F": "drivers/char/hpet.c:hpet_resources", "line": 930, "iface": "ioremap", "verdict": "说不清",
+  "why": "ACPI 允许用 64 位地址描述 HPET，hpet_resources 不检查就把 minimum 交给 ioremap（同一行前 hd_phys_address 也被截断）；但 x86 芯片组的 HPET 固定在 0xFED00000 一带，没见过描述到 4G 以上的固件。机制在，触发条件现实中可能不存在。"},
+ {"n": 2, "F": "drivers/gpu/drm/i915/gt/intel_ggtt.c:ggtt_probe_common", "line": 1214, "iface": "ioremap_wc", "verdict": "不可能",
+  "why": "截断的是 size（GGTT 页表大小），最大只有几 MB，远小于 4G；物理地址本身已是 phys_addr_t。"},
+ {"n": 3, "F": "drivers/pnp/quirks.c:quirk_amd_mmconfig_area", "line": 301, "iface": "amd_get_mmconfig_range", "verdict": "可能",
+  "why": "正对照：B-2026-11-20-2。MSR 基址最多 48 位写进 32 位 resource_size_t，quirk 用截断后的范围做重叠判断并补加保留区。"},
+ {"n": 4, "F": "include/acpi/acpi_io.h:acpi_os_ioremap", "line": 13, "iface": "ioremap_cache", "verdict": "可能",
+  "why": "弱、依赖平台。i386 上 acpi_physical_address 是 u64。osl.c 的 acpi_os_map_iomem 先检查 phys > ULONG_MAX，但 acpi_os_read_memory / acpi_os_write_memory 不检查就调 acpi_os_ioremap；FADT、GPE 等 GAS 寄存器在 SystemMemory 空间且位于 4G 以上时，不开 PAE 的 i386 会映射截断后的地址，读写错误位置（或因落在 RAM 上映射失败）。"},
+ {"n": 5, "F": "drivers/gpu/drm/i915/gt/intel_ggtt.c:ggtt_probe_common", "line": 1216, "iface": "ioremap", "verdict": "不可能",
+  "why": "同第 2 条，截断的是 size。"}]}

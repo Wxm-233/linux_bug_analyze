@@ -49,7 +49,12 @@
 
 ## 没有做的、要注意的
 
-- **没有发送**。要不要发、什么时候发，由你决定。
+- **11-28 16:19 用户已发出**。用户在 `/root/work/sendpatch`（主线 7cd8495c0f16）里重新提交为 `11cc72722283`，用自己的签名，然后 `git send-email` 发送：
+  - Message-ID：`<20261128081908.391-1-1045704958@qq.com>`；
+  - 收件人：To 12 人、Cc 4 个；
+  - 发出前先发给自己，用 .eml 核对补丁一致。
+
+  详见 `confirmed_bugs.md` 的 B-2026-11-28-2。下面是发送前的收件人分析，留作记录。
 - 本地 `scripts/get_maintainer.pl --no-git` 对 df 给出的收件人：
   - 维护者（KEXEC）：Andrew Morton、Baoquan He、Mike Rapoport、Pasha Tatashin、Pratyush Yadav；
   - 列表：kexec@lists.infradead.org、linux-kernel@vger.kernel.org；
