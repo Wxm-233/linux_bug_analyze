@@ -246,7 +246,7 @@
 - **上游状态（2026-11-28 联网只读核对，见 `case_taxonomy/rcutl_20261128/README.md`）**：主线 torvalds/linux.git、linux-next、RCU 树（rcu/linux.git）的 `next` 和 `7.4-rcu-fixes` 分支里都还是 `long tlimit`；主线这个文件最近 12 个提交（到 2026-10-12）没有一个涉及 `tlimit`。**lore.kernel.org 这次有机器人检测（Anubis），没有检索邮件列表**，还不知道有没有人报过或发过补丁。
 - **未对外报告**。
 
-## B-2026-11-28-2：32 位 arm LPAE 上缩小 4GB 以上的 crashkernel 保留区，物理地址被截成 32 位，释放了错误的页（第十二次规划第 3 轮线索、QEMU 确认）
+## B-2026-11-28-2：32 位 arm LPAE 上缩小 4GB 以上的 crashkernel 保留区，物理地址被截成 32 位，释放了错误的页（第十二次规划第 3 轮线索、QEMU 确认；补丁已被维护者合入 kexec-7.5 分支）
 
 - **确认**：2026-11-28，用户确认（“登记”）。动态确认是同一天在 `case_taxonomy/crashshrink_20261128/` 做的。判据在运行前写定；修订 1 写于结果之后，只把“Normal zone”改成“低端内存所在的 zone”，原因是这个 arm 构建的低端内存在 DMA zone，Normal 为空。两种读法都写在该目录的 README 里。
 - **位置**（`df2908090cda`，主线和 linux-next 相同）：
@@ -328,6 +328,12 @@
   - 退信：回信和 v2 都只被 anton@samba.org 退回（smtp.samba.org 拒收 qq.com，同 v1），其他收件人和三个列表没有退信。
   - 没有核实的一点：powerpc 自己那份实现的参数也是 `unsigned long`。如果 32 位 powerpc 开了 64 位物理地址，可能有同样的截断。没有写进回信。
   - 等回复。
+- **第二位审阅（2026-11-30 09:29 +0800）**：华为的 Jinjie Ruan 回复 v2，确认“arm32 开 LPAE 会选 `PHYS_ADDR_T_64BIT`，`resource_size_t` 是 u64”（引了 `types.h` 的 `phys_addr_t` 定义和 `ARM_LPAE` 的 Kconfig），给出 **`Reviewed-by: Jinjie Ruan <ruanjinjie@huawei.com>`**（“LGTM”）。
+- **维护者合入（2026-11-30 15:48 +0800）**：Mike Rapoport 回复“Applied to kexec-7.5 branch of liveupdate/linux.git tree, thanks!”：
+  - 树 `https://git.kernel.org/pub/scm/linux/kernel/git/liveupdate/linux`，分支 `kexec-7.5`；
+  - 提交 `1d33d7e3c7866646436cb493311b5ddfd6477121`；
+  - 这是维护者分支，按惯例会随 7.5 合并窗口进主线，**目前还不在主线**。以上来自邮件（用户存的 PDF：`提交/30.9.29.pdf`、`提交/30.15.48.pdf`），我没有去 git.kernel.org 核实这个提交。
+  - 两封都不需要回信。
 
 ## B-2026-11-28-3（一组）：x86_32 不开 PAE 时，固件或硬件给出的 4G 以上物理地址不检查就交给 ioremap，被截成 32 位（i386 位宽扫描线索，只有静态证据）
 

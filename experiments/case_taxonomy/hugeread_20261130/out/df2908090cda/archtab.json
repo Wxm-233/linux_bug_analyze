@@ -1,0 +1,140 @@
+{
+ "arm": {
+  "arch": "arm",
+  "flag_file": "arch/arm/include/asm/hugetlb-3level.h",
+  "flag_line": 20,
+  "params": [
+   "mm",
+   "addr",
+   "ptep"
+  ],
+  "def_file": "arch/arm/include/asm/hugetlb-3level.h",
+  "def_line": 21,
+  "included_from": "arch/arm/include/asm/hugetlb.h:15",
+  "conds": [],
+  "changed": [
+   "present",
+   "valid"
+  ],
+  "how": [
+   "|= L_PTE_VALID"
+  ],
+  "effective_configs": [],
+  "cond_approx": false,
+  "body": "{\n\tpte_t retval = *ptep;\n\tif (pte_val(retval))\n\t\tpte_val(retval) |= L_PTE_VALID;\n\treturn retval;\n}"
+ },
+ "arm64": {
+  "arch": "arm64",
+  "flag_file": "arch/arm64/include/asm/hugetlb.h",
+  "flag_line": 56,
+  "params": [
+   "mm",
+   "addr",
+   "ptep"
+  ],
+  "def_file": "arch/arm64/mm/hugetlbpage.c",
+  "def_line": 119,
+  "conds": [],
+  "changed": [
+   "dirty",
+   "young"
+  ],
+  "how": [
+   "pte_mkdirty/young"
+  ],
+  "effective_configs": [
+   "arm64"
+  ],
+  "cond_approx": false,
+  "body": "{\n\tint ncontig, i;\n\tsize_t pgsize;\n\tpte_t orig_pte = __ptep_get(ptep);\n\n\tif (!pte_present(orig_pte) || !pte_cont(orig_pte))\n\t\treturn orig_pte;\n\n\tncontig = find_num_contig(mm, addr, ptep, &pgsize);\n\tfor (i = 0; i < ncontig; i++, ptep++) {\n\t\tpte_t pte = __ptep_get(ptep);\n\n\t\tif (pte_dirty(pte))\n\t\t\torig_pte = pte_mkdirty(orig_pte);\n\n\t\tif (pte_young(pte))\n\t\t\torig_pte = pte_mkyoung(orig_pte);\n\t}\n\treturn orig_pte;\n}"
+ },
+ "powerpc": {
+  "arch": "powerpc",
+  "flag_file": "arch/powerpc/include/asm/nohash/32/hugetlb-8xx.h",
+  "flag_line": 22,
+  "params": [
+   "mm",
+   "addr",
+   "ptep"
+  ],
+  "def_file": "arch/powerpc/include/asm/nohash/32/hugetlb-8xx.h",
+  "def_line": 23,
+  "included_from": "arch/powerpc/include/asm/hugetlb.h:13",
+  "conds": [
+   [
+    "ifdef",
+    "CONFIG_HUGETLB_PAGE"
+   ],
+   [
+    "if",
+    "!(defined(CONFIG_PPC_E500)) && (defined(CONFIG_PPC_8xx))"
+   ]
+  ],
+  "changed": [
+   "all"
+  ],
+  "how": [
+   "改读另一个表项（条件 ptep_is_8m_pmdp(mm, addr, ptep)）"
+  ],
+  "effective_configs": [
+   "ppc8xx"
+  ],
+  "cond_approx": false,
+  "body": "{\n\tif (ptep_is_8m_pmdp(mm, addr, ptep))\n\t\tptep = pte_offset_kernel((pmd_t *)ptep, ALIGN_DOWN(addr, SZ_8M));\n\treturn ptep_get(ptep);\n}"
+ },
+ "riscv": {
+  "arch": "riscv",
+  "flag_file": "arch/riscv/include/asm/hugetlb.h",
+  "flag_line": 47,
+  "params": [
+   "mm",
+   "addr",
+   "ptep"
+  ],
+  "def_file": "arch/riscv/mm/hugetlbpage.c",
+  "def_line": 6,
+  "conds": [
+   [
+    "ifdef",
+    "CONFIG_RISCV_ISA_SVNAPOT"
+   ]
+  ],
+  "changed": [
+   "dirty",
+   "young"
+  ],
+  "how": [
+   "pte_mkdirty/young"
+  ],
+  "effective_configs": [
+   "riscv64",
+   "riscv64_thp"
+  ],
+  "cond_approx": false,
+  "body": "{\n\tunsigned long pte_num;\n\tint i;\n\tpte_t orig_pte = ptep_get(ptep);\n\n\tif (!pte_present(orig_pte) || !pte_napot(orig_pte))\n\t\treturn orig_pte;\n\n\tpte_num = napot_pte_num(napot_cont_order(orig_pte));\n\n\tfor (i = 0; i < pte_num; i++, ptep++) {\n\t\tpte_t pte = ptep_get(ptep);\n\n\t\tif (pte_dirty(pte))\n\t\t\torig_pte = pte_mkdirty(orig_pte);\n\n\t\tif (pte_young(pte))\n\t\t\torig_pte = pte_mkyoung(orig_pte);\n\t}\n\n\treturn orig_pte;\n}"
+ },
+ "s390": {
+  "arch": "s390",
+  "flag_file": "arch/s390/include/asm/hugetlb.h",
+  "flag_line": 26,
+  "params": [
+   "mm",
+   "addr",
+   "ptep"
+  ],
+  "def_file": "arch/s390/mm/hugetlbpage.c",
+  "def_line": 164,
+  "conds": [],
+  "changed": [
+   "all"
+  ],
+  "how": [
+   "格式转换：__rste_to_pte"
+  ],
+  "effective_configs": [
+   "s390"
+  ],
+  "cond_approx": false,
+  "body": "{\n\treturn __rste_to_pte(pte_val(ptep_get(ptep)));\n}"
+ }
+}
