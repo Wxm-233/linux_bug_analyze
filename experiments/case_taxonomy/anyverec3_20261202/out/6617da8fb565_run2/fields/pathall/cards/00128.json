@@ -1,0 +1,310 @@
+{
+ "no": 128,
+ "定位": {
+  "rev": "6617da8fb565445e0be4a4885443006374943d09",
+  "report": "mm/rmap.c:1593 try_to_unmap_one",
+  "engine": "P1",
+  "consumers": [
+   "mm/rmap.c:1593 try_to_unmap_one"
+  ],
+  "n_consumers": 1,
+  "bindings": {
+   "riscv": [
+    "arch/riscv/include/asm/pgtable.h:268"
+   ],
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:91"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:187"
+   ],
+   "arm": [
+    "arch/arm/include/asm/pgtable.h:164"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:636"
+   ]
+  }
+ },
+ "资源与性质": {
+  "resource": "页表项 `*pvmw.pte`（交给 pte_pfn()）",
+  "property": "调用 pte_pfn() 时该项是 present 项（pte_pfn 只对 present 项有定义）",
+  "ok_if": "调用前已确认 present，或这条路径上不可能出现非 present 项",
+  "expected_actual": "期望：调用时页表项是 present 项；实际：可能传入非 present 项（引擎判为未受保护）"
+ },
+ "前置状态": {
+  "needs": "调用 pte_pfn 时页表项不 present",
+  "kinds": [
+   {
+    "kind": "交换项",
+    "config": "SWAP"
+   },
+   {
+    "kind": "迁移项",
+    "config": "MIGRATION"
+   },
+   {
+    "kind": "device-private 项",
+    "config": "DEVICE_PRIVATE"
+   },
+   {
+    "kind": "device-exclusive 项",
+    "config": "DEVICE_PRIVATE"
+   },
+   {
+    "kind": "uffd-wp 标记",
+    "config": "PTE_MARKER_UFFD_WP"
+   },
+   {
+    "kind": "hwpoison 标记",
+    "config": "MEMORY_FAILURE"
+   },
+   {
+    "kind": "guard 标记（MADV_GUARD_INSTALL）",
+    "config": "MMU"
+   }
+  ],
+  "guards": [
+   "包住（else）：folio_test_hugetlb(folio)",
+   "提前返回：!(flags & TTU_IGNORE_MLOCK) &&\n\t\t    (vma->vm_flags & VM_LOC"
+  ]
+ },
+ "差分对照": {
+  "deviant": "需人工（引擎不判断哪个架构出错）",
+  "bindings_differ": true,
+  "bindings": {
+   "riscv": [
+    "arch/riscv/include/asm/pgtable.h:268"
+   ],
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:91"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:187"
+   ],
+   "arm": [
+    "arch/arm/include/asm/pgtable.h:164"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:636"
+   ]
+  }
+ },
+ "自动程度": {
+  "定位": "自动",
+  "资源与性质": "自动",
+  "前置状态": "半自动（按页表级别查表）",
+  "差分对照": "需人工"
+ },
+ "说明": "轻量任务单（anyverec3）：只含不需要调用图的四节；触发配置、到达路径、运行时开关、观测点、前置状态入口、平台需求没有生成",
+ "分类": {
+  "类别": "资源状态失配",
+  "原三类": "资源检查缺失",
+  "子情形": "present 专用接口用在可能非 present 的项上",
+  "对应程度": "代理证据",
+  "预期方向": "下行",
+  "实测方向": "下行",
+  "方向说明": "",
+  "方向证据": [
+   {
+    "dir": "下行",
+    "key": "riscv|mm/rmap.c|mm/rmap.c:1470 try_to_unmap_one|1593|调用|pte_pfn|arch/riscv/include/asm/pgtable.h:268|入参1"
+   },
+   {
+    "dir": "下行",
+    "key": "arm64|mm/rmap.c|mm/rmap.c:1470 try_to_unmap_one|1593|宏|pte_pfn|arch/arm64/include/asm/pgtable.h:91|入参1"
+   },
+   {
+    "dir": "下行",
+    "key": "x86_64|mm/rmap.c|mm/rmap.c:1470 try_to_unmap_one|1593|调用|pte_pfn|arch/x86/include/asm/pgtable.h:187|入参1"
+   }
+  ],
+  "规则": "P1",
+  "行键": "6617da8fb565|P1|pte_pfn|*pvmw.pte|mm/rmap.c|try_to_unmap_one|1593|",
+  "按类的观察要点": "观察使用这项资源的那一刻它是否满足所需条件（例如页表项是 present），以及到达使用点的路径上有没有对应的检查或准备"
+ },
+ "候选性质": [
+  {
+   "id": "128.1",
+   "text": "调用 pte_pfn() 时该项是 present 项（pte_pfn 只对 present 项有定义）",
+   "predicate": "present",
+   "rank": 1,
+   "n_support": null,
+   "sources": [
+    {
+     "kind": "类型模板",
+     "tag": "类型预定义（接口定义域）",
+     "rule": "P1"
+    }
+   ],
+   "hard": true,
+   "n_need": 2,
+   "need_archs": [
+    "arm",
+    "riscv"
+   ]
+  },
+  {
+   "id": "128.2",
+   "text": "pte_pfn() 对非 present 项（交换、迁移、device-private 等）读出 0（这个架构的实现自己挡住了域外输入）",
+   "predicate": "tolerates_out_of_domain",
+   "n_support": 0,
+   "support_archs": [],
+   "against_archs": [
+    "arm",
+    "riscv"
+   ],
+   "partial_archs": [],
+   "unknown_archs": [
+    "arm64",
+    "powerpc",
+    "x86_64"
+   ],
+   "na_archs": [],
+   "rank": 2,
+   "sources": [
+    {
+     "kind": "架构效果",
+     "tag": "perbuild 探针（主构建配置）",
+     "rule": "PB"
+    }
+   ]
+  }
+ ],
+ "位置": {
+  "report": {
+   "file": "mm/rmap.c",
+   "line": 1593,
+   "func": "try_to_unmap_one"
+  },
+  "use": [
+   {
+    "file": "mm/rmap.c",
+    "line": 1593,
+    "func": "try_to_unmap_one",
+    "op": "调用 pte_pfn()",
+    "quality": "调用行（边界记录）"
+   }
+  ],
+  "use_missing": null,
+  "provider": {
+   "riscv": [
+    "arch/riscv/include/asm/pgtable.h:268"
+   ],
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:91"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:187"
+   ],
+   "arm": [
+    "arch/arm/include/asm/pgtable.h:164"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:636"
+   ]
+  }
+ },
+ "逐构建处理": [
+  {
+   "build": "riscv",
+   "binding": [
+    "arch/riscv/include/asm/pgtable.h:268"
+   ],
+   "iface": "pte_pfn",
+   "verdict": "实证",
+   "bad": [
+    "plain/mig_r",
+    "plain/mig_re",
+    "plain/mig_w",
+    "sd/mig_r",
+    "sd/mig_re",
+    "sd/mig_w",
+    "ex/mig_r",
+    "ex/mig_re",
+    "ex/mig_w"
+   ],
+   "ok": [],
+   "unknown": [],
+   "complete": true,
+   "missing_cats": [],
+   "why": "对域外输入处理不当：plain/mig_r、plain/mig_re、plain/mig_w、sd/mig_r、sd/mig_re、sd/mig_w 等"
+  },
+  {
+   "build": "x86_64",
+   "binding": [
+    "arch/x86/include/asm/pgtable.h:187"
+   ],
+   "iface": "pte_pfn",
+   "verdict": "未知",
+   "why": "探针编不过（这个构建上没有该接口或输入构造）"
+  },
+  {
+   "build": "arm64",
+   "binding": [
+    "arch/arm64/include/asm/pgtable.h:91"
+   ],
+   "iface": "pte_pfn",
+   "verdict": "未知",
+   "why": "探针编不过（这个构建上没有该接口或输入构造）"
+  },
+  {
+   "build": "arm",
+   "binding": [
+    "arch/arm/include/asm/pgtable.h:164"
+   ],
+   "iface": "pte_pfn",
+   "verdict": "实证",
+   "bad": [
+    "plain/mig_r",
+    "plain/mig_re",
+    "plain/mig_w",
+    "sd/mig_r",
+    "sd/mig_re",
+    "sd/mig_w",
+    "ex/mig_r",
+    "ex/mig_re",
+    "ex/mig_w"
+   ],
+   "ok": [],
+   "unknown": [],
+   "complete": true,
+   "missing_cats": [],
+   "why": "对域外输入处理不当：plain/mig_r、plain/mig_re、plain/mig_w、sd/mig_r、sd/mig_re、sd/mig_w 等"
+  },
+  {
+   "build": "powerpc",
+   "binding": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:636"
+   ],
+   "iface": "pte_pfn",
+   "verdict": "未知",
+   "why": "探针编不过（这个构建上没有该接口或输入构造）"
+  }
+ ],
+ "路径结论": {
+  "evidence_level": "有",
+  "outcome": "未找到保护",
+  "check": {
+   "verdict": "无保护",
+   "per": [
+    {
+     "token": "pte_pfn",
+     "need": "present",
+     "value": "*pvmw.pte",
+     "verdict": "无保护",
+     "stop": "值不来自形参",
+     "why": null,
+     "trail": [
+      [
+       "try_to_unmap_one",
+       "mm/rmap.c",
+       0
+      ]
+     ]
+    }
+   ],
+   "rules": "pathchk_20261129（规则未改，层数 3）"
+  }
+ }
+}

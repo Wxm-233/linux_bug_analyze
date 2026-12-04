@@ -1,0 +1,95 @@
+{
+ "no": 162,
+ "定位": {
+  "rev": "df2908090cda368b01ff43709f51890076c56157",
+  "report": "mm/vmscan.c:3679 walk_pmd_range_locked",
+  "engine": "XV",
+  "consumers": [
+   "mm/vmscan.c:3679 walk_pmd_range_locked"
+  ],
+  "n_consumers": 1,
+  "bindings": {
+   "riscv": [
+    "arch/riscv/include/asm/pgtable.h:1020"
+   ],
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:1344"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:1306（声明）"
+   ],
+   "arm": [
+    "include/linux/pgtable.h:544"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:1326（声明）"
+   ]
+  }
+ },
+ "资源与性质": {
+  "resource": "页表项 `*pmd+i`（经辅助函数 pmdp_test_and_clear_young() 第 3 个参数传入，pmdp_test_and_clear_young 内部对它调用 pmd_mkold()）",
+  "property": "调用 pmd_mkold() 时该项是 present 项（修改接口，用在非 present 项上会把项改坏）",
+  "ok_if": "调用前已确认是 present 项",
+  "expected_actual": "期望：调用时页表项是 present 项；实际：可能传入非 present 项（引擎判为未受保护）"
+ },
+ "前置状态": {
+  "needs": "调用 pmd_mkold 时页表项不 present",
+  "kinds": [
+   {
+    "kind": "THP 迁移项",
+    "config": "ARCH_ENABLE_THP_MIGRATION"
+   },
+   {
+    "kind": "device-private PMD 项",
+    "config": "DEVICE_PRIVATE"
+   }
+  ],
+  "guards": [
+   "包住（then）：!pmd_trans_huge(pmd[i])",
+   "包住（then）：!walk->force_scan && should_clear_pmd_young() &&\n\t\t\t    !mm_",
+   "提前返回：!pmd_present(pmd[i])",
+   "提前返回：*first == -1"
+  ]
+ },
+ "差分对照": {
+  "deviant": "需人工（引擎不判断哪个架构出错）",
+  "bindings_differ": true,
+  "bindings": {
+   "riscv": [
+    "arch/riscv/include/asm/pgtable.h:1020"
+   ],
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:1344"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:1306（声明）"
+   ],
+   "arm": [
+    "include/linux/pgtable.h:544"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:1326（声明）"
+   ]
+  }
+ },
+ "自动程度": {
+  "定位": "自动",
+  "资源与性质": "自动",
+  "前置状态": "半自动（按页表级别查表）",
+  "差分对照": "需人工"
+ },
+ "说明": "轻量任务单（anyverec3）：只含不需要调用图的四节；触发配置、到达路径、运行时开关、观测点、前置状态入口、平台需求没有生成",
+ "分类": {
+  "类别": "资源状态失配",
+  "原三类": "资源检查缺失",
+  "子情形": "经包装函数传入的项，定义域未保证",
+  "对应程度": "代理证据",
+  "预期方向": "下行",
+  "实测方向": null,
+  "方向说明": "包装记录里没有把形参交给该接口的映射",
+  "方向证据": [],
+  "规则": "XV-L",
+  "行键": "df2908090cda|XV|lift|pmdp_test_and_clear_young@2|pmd_mkold|*pmd+i|mm/vmscan.c|walk_pmd_range_locked|3679|",
+  "按类的观察要点": "观察使用这项资源的那一刻它是否满足所需条件（例如页表项是 present），以及到达使用点的路径上有没有对应的检查或准备"
+ }
+}

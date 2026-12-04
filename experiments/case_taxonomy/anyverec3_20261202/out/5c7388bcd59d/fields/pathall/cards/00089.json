@@ -1,0 +1,346 @@
+{
+ "no": 89,
+ "定位": {
+  "rev": "5c7388bcd59df59fe527246526bbdf8b9dedf8cc",
+  "report": "mm/memory.c:579 vm_normal_page",
+  "engine": "P1",
+  "consumers": [
+   "mm/memory.c:579 vm_normal_page"
+  ],
+  "n_consumers": 1,
+  "bindings": {
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:109"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:757"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:652"
+   ]
+  }
+ },
+ "资源与性质": {
+  "resource": "页表项 `pte`（交给 pte_devmap()）",
+  "property": "调用 pte_devmap() 时该项是 present 项（pte_devmap 只对 present 项有定义）",
+  "ok_if": "调用前已确认 present，或这条路径上不可能出现非 present 项",
+  "expected_actual": "期望：调用时页表项是 present 项；实际：可能传入非 present 项（引擎判为未受保护）"
+ },
+ "前置状态": {
+  "needs": "调用 pte_devmap 时页表项不 present",
+  "kinds": [
+   {
+    "kind": "交换项",
+    "config": "SWAP"
+   },
+   {
+    "kind": "迁移项",
+    "config": "MIGRATION"
+   },
+   {
+    "kind": "device-private 项",
+    "config": "DEVICE_PRIVATE"
+   },
+   {
+    "kind": "device-exclusive 项",
+    "config": "DEVICE_PRIVATE"
+   },
+   {
+    "kind": "uffd-wp 标记",
+    "config": "PTE_MARKER_UFFD_WP"
+   },
+   {
+    "kind": "hwpoison 标记",
+    "config": "MEMORY_FAILURE"
+   },
+   {
+    "kind": "guard 标记（MADV_GUARD_INSTALL）",
+    "config": "MMU"
+   }
+  ],
+  "guards": [
+   "提前返回：is_zero_pfn(pfn)",
+   "提前返回：likely(!pte_special(pte))",
+   "提前返回：vma->vm_flags & (VM_PFNMAP | VM_MIXEDMAP)",
+   "提前返回：vma->vm_ops && vma->vm_ops->find_special_page"
+  ]
+ },
+ "差分对照": {
+  "deviant": "需人工（引擎不判断哪个架构出错）",
+  "bindings_differ": true,
+  "bindings": {
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:109"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:757"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:652"
+   ]
+  }
+ },
+ "自动程度": {
+  "定位": "自动",
+  "资源与性质": "自动",
+  "前置状态": "半自动（按页表级别查表）",
+  "差分对照": "需人工"
+ },
+ "说明": "轻量任务单（anyverec3）：只含不需要调用图的四节；触发配置、到达路径、运行时开关、观测点、前置状态入口、平台需求没有生成",
+ "分类": {
+  "类别": "资源状态失配",
+  "原三类": "资源检查缺失",
+  "子情形": "present 专用接口用在可能非 present 的项上",
+  "对应程度": "代理证据",
+  "预期方向": "下行",
+  "实测方向": "下行",
+  "方向说明": "",
+  "方向证据": [
+   {
+    "dir": "下行",
+    "key": "arm64|mm/memory.c|mm/memory.c:565 vm_normal_page|579|宏|pte_devmap|arch/arm64/include/asm/pgtable.h:109|入参1"
+   },
+   {
+    "dir": "下行",
+    "key": "x86_64|mm/memory.c|mm/memory.c:565 vm_normal_page|579|调用|pte_devmap|arch/x86/include/asm/pgtable.h:757|入参1"
+   },
+   {
+    "dir": "下行",
+    "key": "powerpc|mm/memory.c|mm/memory.c:565 vm_normal_page|579|调用|pte_devmap|arch/powerpc/include/asm/book3s/64/pgtable.h:652|入参1"
+   }
+  ],
+  "规则": "P1",
+  "行键": "5c7388bcd59d|P1|pte_devmap|pte|mm/memory.c|vm_normal_page|579|",
+  "按类的观察要点": "观察使用这项资源的那一刻它是否满足所需条件（例如页表项是 present），以及到达使用点的路径上有没有对应的检查或准备"
+ },
+ "候选性质": [
+  {
+   "id": "89.1",
+   "text": "调用 pte_devmap() 时该项是 present 项（pte_devmap 只对 present 项有定义）",
+   "predicate": "present",
+   "rank": 1,
+   "n_support": null,
+   "sources": [
+    {
+     "kind": "类型模板",
+     "tag": "类型预定义（接口定义域）",
+     "rule": "P1"
+    }
+   ],
+   "hard": true,
+   "n_need": 1,
+   "need_archs": [
+    "x86_64"
+   ]
+  },
+  {
+   "id": "89.2",
+   "text": "pte_devmap() 对非 present 项（交换、迁移、device-private 等）读出 0（这个架构的实现自己挡住了域外输入）",
+   "predicate": "tolerates_out_of_domain",
+   "n_support": 2,
+   "support_archs": [
+    "arm64",
+    "powerpc"
+   ],
+   "against_archs": [
+    "x86_64"
+   ],
+   "partial_archs": [],
+   "unknown_archs": [],
+   "na_archs": [
+    "arm",
+    "riscv"
+   ],
+   "rank": 2,
+   "sources": [
+    {
+     "kind": "架构效果",
+     "tag": "perbuild 探针（主构建配置）",
+     "rule": "PB"
+    }
+   ]
+  }
+ ],
+ "位置": {
+  "report": {
+   "file": "mm/memory.c",
+   "line": 579,
+   "func": "vm_normal_page"
+  },
+  "use": [
+   {
+    "file": "mm/memory.c",
+    "line": 579,
+    "func": "vm_normal_page",
+    "op": "调用 pte_devmap()",
+    "quality": "调用行（边界记录）"
+   }
+  ],
+  "use_missing": null,
+  "provider": {
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:109"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:757"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:652"
+   ]
+  }
+ },
+ "逐构建处理": [
+  {
+   "build": "riscv",
+   "binding": null,
+   "iface": "pte_devmap",
+   "verdict": "不适用",
+   "why": "这个构建没编入这个使用点"
+  },
+  {
+   "build": "x86_64",
+   "binding": [
+    "arch/x86/include/asm/pgtable.h:757"
+   ],
+   "iface": "pte_devmap",
+   "verdict": "实证",
+   "bad": [
+    "plain/swap",
+    "plain/mig_r",
+    "plain/mig_re",
+    "plain/mig_w",
+    "plain/dp_r",
+    "plain/dp_w",
+    "plain/marker",
+    "sd/swap",
+    "sd/mig_r",
+    "sd/mig_re",
+    "sd/mig_w",
+    "sd/dp_r",
+    "sd/dp_w",
+    "sd/marker",
+    "ex/swap",
+    "ex/mig_r",
+    "ex/mig_re",
+    "ex/mig_w",
+    "ex/dp_r",
+    "ex/dp_w",
+    "ex/marker"
+   ],
+   "ok": [],
+   "unknown": [],
+   "complete": true,
+   "missing_cats": [],
+   "why": "对域外输入处理不当：plain/swap、plain/mig_r、plain/mig_re、plain/mig_w、plain/dp_r、plain/dp_w 等"
+  },
+  {
+   "build": "arm64",
+   "binding": [
+    "arch/arm64/include/asm/pgtable.h:109"
+   ],
+   "iface": "pte_devmap",
+   "verdict": "实证",
+   "bad": [],
+   "ok": [
+    "plain/swap",
+    "plain/mig_r",
+    "plain/mig_re",
+    "plain/mig_w",
+    "plain/dp_r",
+    "plain/dp_w",
+    "plain/marker",
+    "sd/swap",
+    "sd/mig_r",
+    "sd/mig_re",
+    "sd/mig_w",
+    "sd/dp_r",
+    "sd/dp_w",
+    "sd/marker",
+    "ex/swap",
+    "ex/mig_r",
+    "ex/mig_re",
+    "ex/mig_w",
+    "ex/dp_r",
+    "ex/dp_w",
+    "ex/marker"
+   ],
+   "unknown": [],
+   "complete": true,
+   "missing_cats": [],
+   "why": "域外输入都读出 0 / 不改值"
+  },
+  {
+   "build": "arm",
+   "binding": null,
+   "iface": "pte_devmap",
+   "verdict": "不适用",
+   "why": "这个构建没编入这个使用点"
+  },
+  {
+   "build": "powerpc",
+   "binding": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:652"
+   ],
+   "iface": "pte_devmap",
+   "verdict": "实证",
+   "bad": [],
+   "ok": [
+    "plain/swap",
+    "plain/mig_r",
+    "plain/mig_re",
+    "plain/mig_w",
+    "plain/dp_r",
+    "plain/dp_w",
+    "plain/marker",
+    "sd/swap",
+    "sd/mig_r",
+    "sd/mig_re",
+    "sd/mig_w",
+    "sd/dp_r",
+    "sd/dp_w",
+    "sd/marker",
+    "ex/swap",
+    "ex/mig_r",
+    "ex/mig_re",
+    "ex/mig_w",
+    "ex/dp_r",
+    "ex/dp_w",
+    "ex/marker"
+   ],
+   "unknown": [],
+   "complete": true,
+   "missing_cats": [],
+   "why": "域外输入都读出 0 / 不改值"
+  }
+ ],
+ "路径结论": {
+  "evidence_level": "有",
+  "outcome": "未知",
+  "check": {
+   "verdict": "守卫不充分",
+   "per": [
+    {
+     "token": "pte_devmap",
+     "need": "present",
+     "value": "pte",
+     "verdict": "守卫不充分",
+     "stop": null,
+     "why": null,
+     "trail": [
+      [
+       "vm_normal_page",
+       "mm/memory.c",
+       0
+      ],
+      [
+       "get_gate_page",
+       "mm/gup.c",
+       1
+      ]
+     ]
+    }
+   ],
+   "rules": "pathchk_20261129（规则未改，层数 3）"
+  }
+ }
+}

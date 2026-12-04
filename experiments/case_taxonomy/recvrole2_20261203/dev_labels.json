@@ -1,0 +1,19 @@
+{
+ "note": "Claude 的人工标签，写于任何模型调用之前（看过证据包和 df 源码）。predicates 是可接受的谓词；uses 是真正依赖这个判断的使用语句编号。之后不改；要更正另写 dev_labels_corrections.json。",
+ "labels": [
+  {"uid": "A1", "value": "pfn", "role": "正常查询结果", "predicates": [], "uses": [], "why": "pfn_to_online_page 是转换 / 查询函数，pfn 无效时返回 NULL 是正常答案（recvreq 1c 审查同此）"},
+  {"uid": "A4", "value": "phys_addr", "role": "前一步失败处理", "predicates": [], "uses": [], "why": "memtype_kernel_map_sync 失败就 goto 出错"},
+  {"uid": "A12", "value": "str", "role": "正常分派", "predicates": [], "uses": [], "why": "pcibios_setup 解析命令行，按前缀分支"},
+  {"uid": "A29", "value": "phys_addr", "role": "前一步失败处理", "predicates": [], "uses": [], "why": "ioremap_prot_hook 失败就 WARN 并返回 NULL"},
+  {"uid": "C2", "value": "phys_addr", "role": "使用前提", "predicates": ["谓词为真", "其他"], "uses": [4, 6, 7, 8, 9, 10, 11], "why": "物理地址无效就不映射；之后的检查、对齐、保留内存类型都依赖它；#5、#12 只是打印"},
+  {"uid": "C14", "value": "pfn", "role": "使用前提", "predicates": ["有效页帧", "谓词为真"], "uses": [4], "why": "pfn 无效返回 -EINVAL；真正依赖的 vaddr = pfn_to_kaddr(pfn) 在判断之前算好、包里没有，只能按 #4 标；#5 只是打印"},
+  {"uid": "C22", "value": "dev", "role": "使用前提", "predicates": ["非空"], "uses": [3, 4, 5, 6, 7, 8, 9], "why": "BUG_ON(!dev) 之后解引用 dev"},
+  {"uid": "DT1", "value": "buf", "role": "使用前提", "predicates": ["线性映射地址", "谓词为真"], "uses": [3], "why": "virt_to_page(buf) 要求线性映射地址"},
+  {"uid": "E0", "value": "vcpu", "role": "前一步失败处理", "predicates": [], "uses": [], "why": "WARN_ON 检查 kvmhv_nestedv2_cached_reload 是否失败；之后照常读 vcpu 寄存器缓存"},
+  {"uid": "F1", "value": "task", "role": "使用前提", "predicates": ["谓词为真", "其他"], "uses": [4, 5], "why": "PR_SPEC_DISABLE_NOEXEC：任务被强制禁用或缓解措施被全局强制时返回 -EPERM，之后才设置任务状态；代理标签误标失败处理"},
+  {"uid": "F2", "value": "pud", "role": "使用前提", "predicates": ["谓词为真"], "uses": [3, 4, 5], "why": "WARN_ON(!pud_leaf(pud))：set_pud_at 只接受叶子项；代理标签误标失败处理"},
+  {"uid": "F3", "value": "eventid", "role": "使用前提", "predicates": ["谓词为真", "范围内"], "uses": [4], "why": "不是 MBM 事件就返回 NULL，之后用 MBM_STATE_IDX(eventid) 作数组下标；也可以看成查询返回“没有”，但判断保护了下标；代理标签误标失败处理"},
+  {"uid": "F4", "value": "mm", "role": "前一步失败处理", "predicates": [], "uses": [], "why": "前一行 kmalloc 给 mm->context.hash_context，判断的是分配失败；代理标签误标前提"},
+  {"uid": "F5", "value": "prot", "role": "使用前提", "predicates": ["其他", "谓词为真"], "uses": [3], "why": "断言：prot 非零时原有表项不能已在位，之后 set_pte_at 写入；要求主要在 *pg 上，候选值只有 prot，拿不准"}
+ ]
+}

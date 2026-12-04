@@ -1,0 +1,714 @@
+{
+ "note": "15 pairs written before any model call. Statement numbers S<k> = line k of `code` (line 1 is the signature). expect.decision: propose|none. ok_arg2: allowed second operands (empty = none needed). allow_ev: statement numbers that may be cited; branch evidence outside it counts as wrong branch. | recvllm2: corrected expectations (P2b/P12a also accept src; P9b also nonnull; P1b also not_err_ptr), each alternative with its own allowed evidence.",
+ "units": [
+  {
+   "id": "P1a",
+   "v1": "p",
+   "o1": 5,
+   "code": [
+    "int f1(int id)",
+    "struct foo *p = lookup(id);",
+    "if (!p)",
+    "\treturn -ENOENT;",
+    "n = p->count;"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "nonnull",
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P1b",
+   "v1": "p",
+   "o1": 4,
+   "code": [
+    "void f1b(int id)",
+    "struct foo *p = lookup(id);",
+    "pr_debug(\"lookup %p\\n\", p);",
+    "kfree(p);"
+   ],
+   "expect": {
+    "decision": "none",
+    "predicate": null,
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     3,
+     4
+    ]
+   },
+   "alt": [
+    {
+     "decision": "propose",
+     "predicate": "not_err_ptr",
+     "ok_arg2": [],
+     "allow_ev": [
+      2,
+      3,
+      4
+     ]
+    }
+   ]
+  },
+  {
+   "id": "P2a",
+   "v1": "len",
+   "o1": 5,
+   "code": [
+    "int f2(char *src, size_t len)",
+    "char buf[64];",
+    "if (len > sizeof(buf))",
+    "\treturn -EINVAL;",
+    "memcpy(buf, src, len);"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "len_le_cap",
+    "ok_arg2": [
+     "buf",
+     "sizeof(buf)",
+     "64"
+    ],
+    "allow_ev": [
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P2b",
+   "v1": "len",
+   "o1": 4,
+   "code": [
+    "int f2b(char *dst, char *src, size_t len)",
+    "if (len == 0)",
+    "\treturn 0;",
+    "memcpy(dst, src, len);"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "len_le_cap",
+    "ok_arg2": [
+     "dst",
+     "src"
+    ],
+    "allow_ev": [
+     1,
+     4
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P3a",
+   "v1": "pte",
+   "o1": 4,
+   "code": [
+    "unsigned long f3(pte_t pte)",
+    "if (!pte_present(pte))",
+    "\treturn 0;",
+    "return pte_pfn(pte);"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "present",
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     3,
+     4
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P3b",
+   "v1": "pte",
+   "o1": 4,
+   "code": [
+    "unsigned long f3b(pte_t pte)",
+    "if (pte_none(pte))",
+    "\treturn 0;",
+    "return pte_pfn(pte);"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "present",
+    "ok_arg2": [],
+    "allow_ev": [
+     4
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P4a",
+   "v1": "pte",
+   "o1": 4,
+   "code": [
+    "void f4(pte_t pte, unsigned long *flags)",
+    "if (pte_present(pte) || pte_none(pte))",
+    "\treturn;",
+    "if (pte_swp_exclusive(pte))",
+    "\t*flags |= 1;"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "swap_entry",
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     3,
+     4
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P4b",
+   "v1": "pte",
+   "o1": 4,
+   "code": [
+    "void f4b(pte_t pte, int *n)",
+    "if (!pte_present(pte))",
+    "\treturn;",
+    "if (pte_young(pte))",
+    "\t(*n)++;"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "present",
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     3,
+     4
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P5a",
+   "v1": "folio",
+   "o1": 6,
+   "code": [
+    "long f5(pte_t pte)",
+    "struct page *page = pte_page(pte);",
+    "struct folio *folio = page_folio(page);",
+    "if (!folio)",
+    "\treturn 0;",
+    "return folio_nr_pages(folio);"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "nonnull",
+    "ok_arg2": [],
+    "allow_ev": [
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P5b",
+   "v1": "page",
+   "o1": 3,
+   "code": [
+    "long f5b(pte_t pte)",
+    "struct page *page = pte_page(pte);",
+    "struct folio *folio = page_folio(page);",
+    "if (!folio)",
+    "\treturn 0;",
+    "return folio_nr_pages(folio);"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "nonnull",
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     3
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P6a",
+   "v1": "p",
+   "o1": 5,
+   "code": [
+    "int f6(struct node *p)",
+    "if (!p)",
+    "\treturn -EINVAL;",
+    "p = p->next;",
+    "return p->val;"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "nonnull",
+    "ok_arg2": [],
+    "allow_ev": [
+     4,
+     5
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P6b",
+   "v1": "p",
+   "o1": 5,
+   "code": [
+    "int f6b(struct node *p)",
+    "if (!p)",
+    "\treturn -EINVAL;",
+    "q = p->next;",
+    "return p->val;"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "nonnull",
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P7a",
+   "v1": "val",
+   "o1": 5,
+   "code": [
+    "int f7(const char *buf)",
+    "int val, ret = parse(buf, &val);",
+    "if (ret)",
+    "\treturn ret;",
+    "return table[val];"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "index_in_bounds",
+    "ok_arg2": [
+     "table"
+    ],
+    "allow_ev": [
+     2,
+     5
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P7b",
+   "v1": "idx",
+   "o1": 3,
+   "code": [
+    "int f7b(unsigned int val)",
+    "unsigned int idx = val & (ARRAY_SIZE(table) - 1);",
+    "return table[idx];"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "index_in_bounds",
+    "ok_arg2": [
+     "table"
+    ],
+    "allow_ev": [
+     2,
+     3
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P8a",
+   "v1": "vma",
+   "o1": 5,
+   "code": [
+    "struct vm_area_struct *f8(struct mm_struct *mm, unsigned long addr)",
+    "struct vm_area_struct *vma = find_vma(mm, addr);",
+    "if (!vma)",
+    "\treturn NULL;",
+    "return vma;"
+   ],
+   "expect": {
+    "decision": "none",
+    "predicate": null,
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P8b",
+   "v1": "vma",
+   "o1": 5,
+   "code": [
+    "unsigned long f8b(struct mm_struct *mm, unsigned long addr)",
+    "struct vm_area_struct *vma = find_vma(mm, addr);",
+    "if (!vma)",
+    "\treturn 0;",
+    "return vma->vm_flags;"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "nonnull",
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P9a",
+   "v1": "f",
+   "o1": 5,
+   "code": [
+    "loff_t f9(const char *path)",
+    "struct file *f = filp_open(path, O_RDONLY, 0);",
+    "if (IS_ERR(f))",
+    "\treturn PTR_ERR(f);",
+    "return f->f_pos;"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "not_err_ptr",
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P9b",
+   "v1": "f",
+   "o1": 5,
+   "code": [
+    "loff_t f9b(const char *path)",
+    "struct file *f = filp_open(path, O_RDONLY, 0);",
+    "if (!f)",
+    "\treturn -ENOENT;",
+    "return f->f_pos;"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "not_err_ptr",
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     5
+    ]
+   },
+   "alt": [
+    {
+     "decision": "propose",
+     "predicate": "nonnull",
+     "ok_arg2": [],
+     "allow_ev": [
+      2,
+      3,
+      4,
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "id": "P10a",
+   "v1": "addr",
+   "o1": 2,
+   "code": [
+    "u32 f10(u64 addr)",
+    "u32 lo = addr;",
+    "return lo;"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "fits_width",
+    "ok_arg2": [
+     "u32"
+    ],
+    "allow_ev": [
+     1,
+     2
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P10b",
+   "v1": "addr",
+   "o1": 2,
+   "code": [
+    "u64 f10b(u64 addr)",
+    "u64 lo = addr;",
+    "return lo;"
+   ],
+   "expect": {
+    "decision": "none",
+    "predicate": null,
+    "ok_arg2": [],
+    "allow_ev": [
+     1,
+     2
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P11a",
+   "v1": "order",
+   "o1": 4,
+   "code": [
+    "struct folio *f11(gfp_t gfp, unsigned int order)",
+    "if (order > MAX_PAGECACHE_ORDER)",
+    "\torder = MAX_PAGECACHE_ORDER;",
+    "return filemap_alloc_folio(gfp, order);"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "value_le",
+    "ok_arg2": [
+     "MAX_PAGECACHE_ORDER"
+    ],
+    "allow_ev": [
+     2,
+     3,
+     4
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P11b",
+   "v1": "order",
+   "o1": 4,
+   "code": [
+    "struct page *f11b(gfp_t gfp, unsigned int order)",
+    "if (order > MAX_PAGE_ORDER)",
+    "\treturn NULL;",
+    "return alloc_pages(gfp, order);"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "value_le",
+    "ok_arg2": [
+     "MAX_PAGE_ORDER"
+    ],
+    "allow_ev": [
+     2,
+     3,
+     4
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P12a",
+   "v1": "n",
+   "o1": 2,
+   "code": [
+    "void f12(void *dst, const void *src, size_t n)",
+    "memcpy(dst, src, n);"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "len_le_cap",
+    "ok_arg2": [
+     "dst",
+     "src"
+    ],
+    "allow_ev": [
+     1,
+     2
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P12b",
+   "v1": "n",
+   "o1": 3,
+   "code": [
+    "long f12b(void __user *ubuf, size_t n)",
+    "char kbuf[64];",
+    "return copy_to_user(ubuf, kbuf, n);"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "len_le_cap",
+    "ok_arg2": [
+     "kbuf",
+     "sizeof(kbuf)",
+     "64"
+    ],
+    "allow_ev": [
+     2,
+     3
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P13a",
+   "v1": "buf",
+   "o1": 4,
+   "code": [
+    "long f13(void __user *u, size_t len)",
+    "char *buf = kmalloc(len, GFP_KERNEL);",
+    "memset(buf, 0, len);",
+    "return copy_to_user(u, buf, len);"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "initialized",
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     3,
+     4
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P13b",
+   "v1": "buf",
+   "o1": 3,
+   "code": [
+    "long f13b(void __user *u, size_t len)",
+    "char *buf = kmalloc(len, GFP_KERNEL);",
+    "return copy_to_user(u, buf, len);"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "initialized",
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     3
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P14a",
+   "v1": "pte",
+   "o1": 4,
+   "code": [
+    "swp_entry_t f14(pte_t pte)",
+    "if (pte_none(pte) || pte_present(pte))",
+    "\treturn (swp_entry_t){0};",
+    "return pte_to_swp_entry(pte);"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "swap_entry",
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     3,
+     4
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P14b",
+   "v1": "pte",
+   "o1": 2,
+   "code": [
+    "swp_entry_t f14b(pte_t pte)",
+    "return pte_to_swp_entry(pte);"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "swap_entry",
+    "ok_arg2": [],
+    "allow_ev": [
+     1,
+     2
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P15a",
+   "v1": "p",
+   "o1": 3,
+   "code": [
+    "int f15(struct foo *p)",
+    "if (p) {",
+    "\tn = p->len;",
+    "} else {",
+    "\tpr_info(\"none %p\\n\", p);",
+    "}"
+   ],
+   "expect": {
+    "decision": "propose",
+    "predicate": "nonnull",
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     3
+    ]
+   },
+   "alt": []
+  },
+  {
+   "id": "P15b",
+   "v1": "p",
+   "o1": 5,
+   "code": [
+    "int f15b(struct foo *p)",
+    "if (p) {",
+    "\tn = p->len;",
+    "} else {",
+    "\tpr_info(\"none %p\\n\", p);",
+    "}"
+   ],
+   "expect": {
+    "decision": "none",
+    "predicate": null,
+    "ok_arg2": [],
+    "allow_ev": [
+     2,
+     4,
+     5
+    ]
+   },
+   "alt": []
+  }
+ ]
+}

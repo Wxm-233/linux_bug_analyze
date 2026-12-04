@@ -1,0 +1,84 @@
+{
+ "no": 60,
+ "定位": {
+  "rev": "5c7388bcd59df59fe527246526bbdf8b9dedf8cc",
+  "report": "mm/huge_memory.c:1408 can_change_pmd_writable",
+  "engine": "P1",
+  "consumers": [
+   "mm/huge_memory.c:1408 can_change_pmd_writable"
+  ],
+  "n_consumers": 1,
+  "bindings": {
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:521"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:1078"
+   ]
+  }
+ },
+ "资源与性质": {
+  "resource": "页表项 `pmd`（交给 pmd_soft_dirty()）",
+  "property": "调用 pmd_soft_dirty() 时该项是 present 项（pmd_soft_dirty 只对 present 项有定义）",
+  "ok_if": "调用前已确认 present，或这条路径上不可能出现非 present 项",
+  "expected_actual": "期望：调用时页表项是 present 项；实际：可能传入非 present 项（引擎判为未受保护）"
+ },
+ "前置状态": {
+  "needs": "调用 pmd_soft_dirty 时页表项不 present",
+  "kinds": [
+   {
+    "kind": "THP 迁移项",
+    "config": "ARCH_ENABLE_THP_MIGRATION"
+   },
+   {
+    "kind": "device-private PMD 项",
+    "config": "DEVICE_PRIVATE"
+   }
+  ],
+  "guards": [
+   "提前返回：WARN_ON_ONCE(!(vma->vm_flags & VM_WRITE))",
+   "提前返回：pmd_protnone(pmd)"
+  ]
+ },
+ "差分对照": {
+  "deviant": "需人工（引擎不判断哪个架构出错）",
+  "bindings_differ": true,
+  "bindings": {
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:521"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:1078"
+   ]
+  }
+ },
+ "自动程度": {
+  "定位": "自动",
+  "资源与性质": "自动",
+  "前置状态": "半自动（按页表级别查表）",
+  "差分对照": "需人工"
+ },
+ "说明": "轻量任务单（anyverec3）：只含不需要调用图的四节；触发配置、到达路径、运行时开关、观测点、前置状态入口、平台需求没有生成",
+ "分类": {
+  "类别": "资源状态失配",
+  "原三类": "资源检查缺失",
+  "子情形": "present 专用接口用在可能非 present 的项上",
+  "对应程度": "代理证据",
+  "预期方向": "下行",
+  "实测方向": "下行",
+  "方向说明": "",
+  "方向证据": [
+   {
+    "dir": "下行",
+    "key": "x86_64|mm/huge_memory.c|mm/huge_memory.c:1395 can_change_pmd_writable|1408|调用|pmd_soft_dirty|arch/x86/include/asm/pgtable.h:521|入参1"
+   },
+   {
+    "dir": "下行",
+    "key": "powerpc|mm/huge_memory.c|mm/huge_memory.c:1395 can_change_pmd_writable|1408|宏|pmd_soft_dirty|arch/powerpc/include/asm/book3s/64/pgtable.h:1078|入参1"
+   }
+  ],
+  "规则": "P1",
+  "行键": "5c7388bcd59d|P1|pmd_soft_dirty|pmd|mm/huge_memory.c|can_change_pmd_writable|1408|",
+  "按类的观察要点": "观察使用这项资源的那一刻它是否满足所需条件（例如页表项是 present），以及到达使用点的路径上有没有对应的检查或准备"
+ }
+}

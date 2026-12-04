@@ -1,0 +1,331 @@
+{
+ "no": 201,
+ "定位": {
+  "rev": "6617da8fb565445e0be4a4885443006374943d09",
+  "report": "mm/swapfile.c:1807 unuse_pte",
+  "engine": "XV",
+  "consumers": [
+   "mm/swapfile.c:1807 unuse_pte"
+  ],
+  "n_consumers": 1,
+  "bindings": {
+   "riscv": [
+    "include/linux/pgtable.h:1069"
+   ],
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:426"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:1293"
+   ],
+   "arm": [
+    "include/linux/pgtable.h:1069"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:792"
+   ]
+  }
+ },
+ "资源与性质": {
+  "resource": "页表项 `*pte`（交给 pte_swp_exclusive()）",
+  "property": "调用 pte_swp_exclusive() 时该项是非 present 且非空的交换格式项（pte_swp_exclusive 只对交换格式项有定义）",
+  "ok_if": "调用前已确认是交换格式项（不是 present 项、不是空项）",
+  "expected_actual": "期望：调用时页表项是交换格式项（非 present、非空）；实际：引擎没找到保证这一点的判断"
+ },
+ "前置状态": {
+  "needs": "调用 pte_swp_exclusive 时页表项不 present",
+  "kinds": [
+   {
+    "kind": "交换项",
+    "config": "SWAP"
+   },
+   {
+    "kind": "迁移项",
+    "config": "MIGRATION"
+   },
+   {
+    "kind": "device-private 项",
+    "config": "DEVICE_PRIVATE"
+   },
+   {
+    "kind": "device-exclusive 项",
+    "config": "DEVICE_PRIVATE"
+   },
+   {
+    "kind": "uffd-wp 标记",
+    "config": "PTE_MARKER_UFFD_WP"
+   },
+   {
+    "kind": "hwpoison 标记",
+    "config": "MEMORY_FAILURE"
+   },
+   {
+    "kind": "guard 标记（MADV_GUARD_INSTALL）",
+    "config": "MMU"
+   }
+  ],
+  "guards": [
+   "包住（then）：page == swapcache",
+   "提前返回：unlikely(!PageUptodate(page))",
+   "提前返回：unlikely(!page)",
+   "提前返回：unlikely(!pte_same_as_swp(*pte, swp_entry_to_pte(entry)))"
+  ]
+ },
+ "差分对照": {
+  "deviant": "需人工（引擎不判断哪个架构出错）",
+  "bindings_differ": true,
+  "bindings": {
+   "riscv": [
+    "include/linux/pgtable.h:1069"
+   ],
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:426"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:1293"
+   ],
+   "arm": [
+    "include/linux/pgtable.h:1069"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:792"
+   ]
+  }
+ },
+ "自动程度": {
+  "定位": "自动",
+  "资源与性质": "自动",
+  "前置状态": "半自动（按页表级别查表）",
+  "差分对照": "需人工"
+ },
+ "说明": "轻量任务单（anyverec3）：只含不需要调用图的四节；触发配置、到达路径、运行时开关、观测点、前置状态入口、平台需求没有生成",
+ "分类": {
+  "类别": "资源状态失配",
+  "原三类": "资源检查缺失",
+  "子情形": "接口定义域（present / 交换项）未保证",
+  "对应程度": "代理证据",
+  "预期方向": "下行",
+  "实测方向": "下行",
+  "方向说明": "",
+  "方向证据": [
+   {
+    "dir": "下行",
+    "key": "riscv|mm/swapfile.c|mm/swapfile.c:1760 unuse_pte|1807|调用|pte_swp_exclusive|include/linux/pgtable.h:1069|入参1"
+   },
+   {
+    "dir": "下行",
+    "key": "arm64|mm/swapfile.c|mm/swapfile.c:1760 unuse_pte|1807|调用|pte_swp_exclusive|arch/arm64/include/asm/pgtable.h:426|入参1"
+   },
+   {
+    "dir": "下行",
+    "key": "x86_64|mm/swapfile.c|mm/swapfile.c:1760 unuse_pte|1807|调用|pte_swp_exclusive|arch/x86/include/asm/pgtable.h:1293|入参1"
+   }
+  ],
+  "规则": "XV-D",
+  "行键": "6617da8fb565|XV|dom|pte_swp_exclusive|*pte|mm/swapfile.c|unuse_pte|1807|",
+  "按类的观察要点": "观察使用这项资源的那一刻它是否满足所需条件（例如页表项是 present），以及到达使用点的路径上有没有对应的检查或准备"
+ },
+ "候选性质": [
+  {
+   "id": "201.1",
+   "text": "调用 pte_swp_exclusive() 时该项是非 present 且非空的交换格式项（pte_swp_exclusive 只对交换格式项有定义）",
+   "predicate": "swap_entry",
+   "rank": 1,
+   "n_support": null,
+   "sources": [
+    {
+     "kind": "类型模板",
+     "tag": "类型预定义（接口定义域）",
+     "rule": "XV-D"
+    }
+   ],
+   "hard": true,
+   "n_need": 0,
+   "need_archs": []
+  },
+  {
+   "id": "201.2",
+   "text": "pte_swp_exclusive() 对交换格式项以外的项（present 项、空项）读出 0（这个架构的实现自己挡住了域外输入）",
+   "predicate": "tolerates_out_of_domain",
+   "n_support": 4,
+   "support_archs": [
+    "arm",
+    "arm64",
+    "powerpc",
+    "riscv"
+   ],
+   "against_archs": [],
+   "partial_archs": [
+    "x86_64"
+   ],
+   "unknown_archs": [],
+   "na_archs": [],
+   "rank": 2,
+   "sources": [
+    {
+     "kind": "架构效果",
+     "tag": "perbuild 探针（主构建配置）",
+     "rule": "PB"
+    }
+   ]
+  }
+ ],
+ "位置": {
+  "report": {
+   "file": "mm/swapfile.c",
+   "line": 1807,
+   "func": "unuse_pte"
+  },
+  "use": [
+   {
+    "file": "mm/swapfile.c",
+    "line": 1807,
+    "func": "unuse_pte",
+    "op": "调用 pte_swp_exclusive()",
+    "quality": "调用行（边界记录）"
+   }
+  ],
+  "use_missing": null,
+  "provider": {
+   "riscv": [
+    "include/linux/pgtable.h:1069"
+   ],
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:426"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:1293"
+   ],
+   "arm": [
+    "include/linux/pgtable.h:1069"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:792"
+   ]
+  }
+ },
+ "逐构建处理": [
+  {
+   "build": "riscv",
+   "binding": [
+    "include/linux/pgtable.h:1069"
+   ],
+   "iface": "pte_swp_exclusive",
+   "verdict": "实证",
+   "bad": [],
+   "ok": [
+    "plain/pres_k",
+    "plain/pres_kro",
+    "plain/none"
+   ],
+   "unknown": [],
+   "complete": true,
+   "missing_cats": [],
+   "why": "域外输入都读出 0 / 不改值"
+  },
+  {
+   "build": "x86_64",
+   "binding": [
+    "arch/x86/include/asm/pgtable.h:1293"
+   ],
+   "iface": "pte_swp_exclusive",
+   "verdict": "实证",
+   "bad": [],
+   "ok": [
+    "plain/none"
+   ],
+   "unknown": [
+    "plain/pres_k",
+    "plain/pres_ro",
+    "plain/pres_kro"
+   ],
+   "complete": false,
+   "missing_cats": [
+    "present 项"
+   ],
+   "why": "域外输入都读出 0 / 不改值（证据不全：present 项 没有常量结果）"
+  },
+  {
+   "build": "arm64",
+   "binding": [
+    "arch/arm64/include/asm/pgtable.h:426"
+   ],
+   "iface": "pte_swp_exclusive",
+   "verdict": "实证",
+   "bad": [],
+   "ok": [
+    "plain/pres_k",
+    "plain/pres_ro",
+    "plain/pres_kro",
+    "plain/none"
+   ],
+   "unknown": [],
+   "complete": true,
+   "missing_cats": [],
+   "why": "域外输入都读出 0 / 不改值"
+  },
+  {
+   "build": "arm",
+   "binding": [
+    "include/linux/pgtable.h:1069"
+   ],
+   "iface": "pte_swp_exclusive",
+   "verdict": "实证",
+   "bad": [],
+   "ok": [
+    "plain/pres_k",
+    "plain/pres_ro",
+    "plain/pres_kro",
+    "plain/none"
+   ],
+   "unknown": [],
+   "complete": true,
+   "missing_cats": [],
+   "why": "域外输入都读出 0 / 不改值"
+  },
+  {
+   "build": "powerpc",
+   "binding": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:792"
+   ],
+   "iface": "pte_swp_exclusive",
+   "verdict": "实证",
+   "bad": [],
+   "ok": [
+    "plain/pres_k",
+    "plain/pres_ro",
+    "plain/pres_kro",
+    "plain/none"
+   ],
+   "unknown": [],
+   "complete": true,
+   "missing_cats": [],
+   "why": "域外输入都读出 0 / 不改值"
+  }
+ ],
+ "路径结论": {
+  "evidence_level": "有",
+  "outcome": "未知",
+  "check": {
+   "verdict": "守卫不充分",
+   "per": [
+    {
+     "token": "pte_swp_exclusive",
+     "need": "swap",
+     "value": "*pte",
+     "verdict": "守卫不充分",
+     "stop": "值不来自形参",
+     "why": null,
+     "trail": [
+      [
+       "unuse_pte",
+       "mm/swapfile.c",
+       0
+      ]
+     ]
+    }
+   ],
+   "rules": "pathchk_20261129（规则未改，层数 3）"
+  }
+ }
+}

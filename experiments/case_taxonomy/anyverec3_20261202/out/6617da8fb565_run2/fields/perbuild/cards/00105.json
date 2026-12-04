@@ -1,0 +1,298 @@
+{
+ "no": 105,
+ "定位": {
+  "rev": "6617da8fb565445e0be4a4885443006374943d09",
+  "report": "mm/mprotect.c:47 can_change_pte_writable",
+  "engine": "P1",
+  "consumers": [
+   "mm/mprotect.c:47 can_change_pte_writable"
+  ],
+  "n_consumers": 1,
+  "bindings": {
+   "riscv": [
+    "arch/riscv/include/asm/pgtable.h:297"
+   ],
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:105"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:158"
+   ],
+   "arm": [
+    "arch/arm/include/asm/pgtable.h:180"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:430"
+   ]
+  }
+ },
+ "资源与性质": {
+  "resource": "页表项 `pte`（交给 pte_write()）",
+  "property": "调用 pte_write() 时该项是 present 项（pte_write 只对 present 项有定义）",
+  "ok_if": "调用前已确认 present，或这条路径上不可能出现非 present 项",
+  "expected_actual": "期望：调用时页表项是 present 项；实际：可能传入非 present 项（引擎判为未受保护）"
+ },
+ "前置状态": {
+  "needs": "调用 pte_write 时页表项不 present",
+  "kinds": [
+   {
+    "kind": "交换项",
+    "config": "SWAP"
+   },
+   {
+    "kind": "迁移项",
+    "config": "MIGRATION"
+   },
+   {
+    "kind": "device-private 项",
+    "config": "DEVICE_PRIVATE"
+   },
+   {
+    "kind": "device-exclusive 项",
+    "config": "DEVICE_PRIVATE"
+   },
+   {
+    "kind": "uffd-wp 标记",
+    "config": "PTE_MARKER_UFFD_WP"
+   },
+   {
+    "kind": "hwpoison 标记",
+    "config": "MEMORY_FAILURE"
+   },
+   {
+    "kind": "guard 标记（MADV_GUARD_INSTALL）",
+    "config": "MMU"
+   }
+  ],
+  "guards": [
+   "包住（else）：VM_BUG_ON(!(vma->vm_flags & VM_WRITE) || pte_write(pte))"
+  ]
+ },
+ "差分对照": {
+  "deviant": "需人工（引擎不判断哪个架构出错）",
+  "bindings_differ": true,
+  "bindings": {
+   "riscv": [
+    "arch/riscv/include/asm/pgtable.h:297"
+   ],
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:105"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:158"
+   ],
+   "arm": [
+    "arch/arm/include/asm/pgtable.h:180"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:430"
+   ]
+  }
+ },
+ "自动程度": {
+  "定位": "自动",
+  "资源与性质": "自动",
+  "前置状态": "半自动（按页表级别查表）",
+  "差分对照": "需人工"
+ },
+ "说明": "轻量任务单（anyverec3）：只含不需要调用图的四节；触发配置、到达路径、运行时开关、观测点、前置状态入口、平台需求没有生成",
+ "分类": {
+  "类别": "资源状态失配",
+  "原三类": "资源检查缺失",
+  "子情形": "present 专用接口用在可能非 present 的项上",
+  "对应程度": "代理证据",
+  "预期方向": "下行",
+  "实测方向": "下行",
+  "方向说明": "",
+  "方向证据": [
+   {
+    "dir": "下行",
+    "key": "arm64|mm/mprotect.c|mm/mprotect.c:42 can_change_pte_writable|47|宏|pte_write|arch/arm64/include/asm/pgtable.h:105|入参1"
+   },
+   {
+    "dir": "下行",
+    "key": "arm|mm/mprotect.c|mm/mprotect.c:42 can_change_pte_writable|47|宏|pte_write|arch/arm/include/asm/pgtable.h:180|入参1"
+   }
+  ],
+  "规则": "P1",
+  "行键": "6617da8fb565|P1|pte_write|pte|mm/mprotect.c|can_change_pte_writable|47|",
+  "按类的观察要点": "观察使用这项资源的那一刻它是否满足所需条件（例如页表项是 present），以及到达使用点的路径上有没有对应的检查或准备"
+ },
+ "候选性质": [
+  {
+   "id": "105.1",
+   "text": "调用 pte_write() 时该项是 present 项（pte_write 只对 present 项有定义）",
+   "predicate": "present",
+   "rank": 1,
+   "n_support": null,
+   "sources": [
+    {
+     "kind": "类型模板",
+     "tag": "类型预定义（接口定义域）",
+     "rule": "P1"
+    }
+   ],
+   "hard": true,
+   "n_need": 1,
+   "need_archs": [
+    "arm"
+   ]
+  },
+  {
+   "id": "105.2",
+   "text": "pte_write() 对非 present 项（交换、迁移、device-private 等）读出 0（这个架构的实现自己挡住了域外输入）",
+   "predicate": "tolerates_out_of_domain",
+   "n_support": 0,
+   "support_archs": [],
+   "against_archs": [
+    "arm"
+   ],
+   "partial_archs": [
+    "riscv"
+   ],
+   "unknown_archs": [
+    "arm64",
+    "powerpc",
+    "x86_64"
+   ],
+   "na_archs": [],
+   "rank": 2,
+   "sources": [
+    {
+     "kind": "架构效果",
+     "tag": "perbuild 探针（主构建配置）",
+     "rule": "PB"
+    }
+   ]
+  }
+ ],
+ "位置": {
+  "report": {
+   "file": "mm/mprotect.c",
+   "line": 47,
+   "func": "can_change_pte_writable"
+  },
+  "use": [
+   {
+    "file": "mm/mprotect.c",
+    "line": 47,
+    "func": "can_change_pte_writable",
+    "op": "调用 pte_write()",
+    "quality": "调用行（边界记录）"
+   }
+  ],
+  "use_missing": null,
+  "provider": {
+   "riscv": [
+    "arch/riscv/include/asm/pgtable.h:297"
+   ],
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:105"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:158"
+   ],
+   "arm": [
+    "arch/arm/include/asm/pgtable.h:180"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:430"
+   ]
+  }
+ },
+ "逐构建处理": [
+  {
+   "build": "riscv",
+   "binding": [
+    "arch/riscv/include/asm/pgtable.h:297"
+   ],
+   "iface": "pte_write",
+   "verdict": "实证",
+   "bad": [],
+   "ok": [
+    "plain/swap",
+    "plain/mig_r",
+    "plain/mig_re",
+    "plain/mig_w",
+    "sd/swap",
+    "sd/mig_r",
+    "sd/mig_re",
+    "sd/mig_w",
+    "ex/swap",
+    "ex/mig_r",
+    "ex/mig_re",
+    "ex/mig_w"
+   ],
+   "unknown": [
+    "plain/marker",
+    "sd/marker",
+    "ex/marker"
+   ],
+   "complete": false,
+   "missing_cats": [
+    "uffd 标记"
+   ],
+   "why": "域外输入都读出 0 / 不改值（证据不全：uffd 标记 没有常量结果）"
+  },
+  {
+   "build": "x86_64",
+   "binding": [
+    "arch/x86/include/asm/pgtable.h:158"
+   ],
+   "iface": "pte_write",
+   "verdict": "未知",
+   "why": "探针编不过（这个构建上没有该接口或输入构造）"
+  },
+  {
+   "build": "arm64",
+   "binding": [
+    "arch/arm64/include/asm/pgtable.h:105"
+   ],
+   "iface": "pte_write",
+   "verdict": "未知",
+   "why": "探针编不过（这个构建上没有该接口或输入构造）"
+  },
+  {
+   "build": "arm",
+   "binding": [
+    "arch/arm/include/asm/pgtable.h:180"
+   ],
+   "iface": "pte_write",
+   "verdict": "实证",
+   "bad": [
+    "plain/swap",
+    "plain/mig_r",
+    "plain/mig_re",
+    "plain/mig_w",
+    "sd/swap",
+    "sd/mig_r",
+    "sd/mig_re",
+    "sd/mig_w",
+    "ex/swap",
+    "ex/mig_r",
+    "ex/mig_re",
+    "ex/mig_w"
+   ],
+   "ok": [],
+   "unknown": [
+    "plain/marker",
+    "sd/marker",
+    "ex/marker"
+   ],
+   "complete": false,
+   "missing_cats": [
+    "uffd 标记"
+   ],
+   "why": "对域外输入处理不当：plain/swap、plain/mig_r、plain/mig_re、plain/mig_w、sd/swap、sd/mig_r 等（证据不全：uffd 标记 没有常量结果）"
+  },
+  {
+   "build": "powerpc",
+   "binding": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:430"
+   ],
+   "iface": "pte_write",
+   "verdict": "未知",
+   "why": "探针编不过（这个构建上没有该接口或输入构造）"
+  }
+ ]
+}

@@ -1,0 +1,231 @@
+{
+ "no": 153,
+ "定位": {
+  "rev": "6617da8fb565445e0be4a4885443006374943d09",
+  "report": "mm/damon/ops-common.c:72 damon_pmdp_mkold",
+  "engine": "XV",
+  "consumers": [
+   "mm/damon/ops-common.c:72 damon_pmdp_mkold"
+  ],
+  "n_consumers": 1,
+  "bindings": {
+   "riscv": [
+    "arch/riscv/include/asm/pgtable.h:614"
+   ],
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:486"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:405"
+   ],
+   "arm": [
+    "arch/arm/include/asm/pgtable-3level.h:201"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:1136"
+   ]
+  }
+ },
+ "资源与性质": {
+  "resource": "页表项 `*pmd`（交给 pmd_mkold()）",
+  "property": "调用 pmd_mkold() 时该项是 present 项（修改接口，用在非 present 项上会把项改坏）",
+  "ok_if": "调用前已确认是 present 项",
+  "expected_actual": "期望：调用时页表项是 present 项；实际：可能传入非 present 项（引擎判为未受保护）"
+ },
+ "前置状态": {
+  "needs": "调用 pmd_mkold 时页表项不 present",
+  "kinds": [
+   {
+    "kind": "THP 迁移项",
+    "config": "ARCH_ENABLE_THP_MIGRATION"
+   },
+   {
+    "kind": "device-private PMD 项",
+    "config": "DEVICE_PRIVATE"
+   }
+  ],
+  "guards": [
+   "包住（then）：pmd_young(*pmd)",
+   "提前返回：!page"
+  ]
+ },
+ "差分对照": {
+  "deviant": "需人工（引擎不判断哪个架构出错）",
+  "bindings_differ": true,
+  "bindings": {
+   "riscv": [
+    "arch/riscv/include/asm/pgtable.h:614"
+   ],
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:486"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:405"
+   ],
+   "arm": [
+    "arch/arm/include/asm/pgtable-3level.h:201"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:1136"
+   ]
+  }
+ },
+ "自动程度": {
+  "定位": "自动",
+  "资源与性质": "自动",
+  "前置状态": "半自动（按页表级别查表）",
+  "差分对照": "需人工"
+ },
+ "说明": "轻量任务单（anyverec3）：只含不需要调用图的四节；触发配置、到达路径、运行时开关、观测点、前置状态入口、平台需求没有生成",
+ "分类": {
+  "类别": "资源状态失配",
+  "原三类": "资源检查缺失",
+  "子情形": "接口定义域（present / 交换项）未保证",
+  "对应程度": "代理证据",
+  "预期方向": "下行",
+  "实测方向": "下行",
+  "方向说明": "",
+  "方向证据": [
+   {
+    "dir": "下行",
+    "key": "riscv|mm/damon/ops-common.c|mm/damon/ops-common.c:61 damon_pmdp_mkold|72|调用|pmd_mkold|arch/riscv/include/asm/pgtable.h:614|入参1"
+   },
+   {
+    "dir": "下行",
+    "key": "arm64|mm/damon/ops-common.c|mm/damon/ops-common.c:61 damon_pmdp_mkold|72|宏|pmd_mkold|arch/arm64/include/asm/pgtable.h:486|入参1"
+   },
+   {
+    "dir": "下行",
+    "key": "x86_64|mm/damon/ops-common.c|mm/damon/ops-common.c:61 damon_pmdp_mkold|72|调用|pmd_mkold|arch/x86/include/asm/pgtable.h:405|入参1"
+   }
+  ],
+  "规则": "XV-D",
+  "行键": "6617da8fb565|XV|dom|pmd_mkold|*pmd|mm/damon/ops-common.c|damon_pmdp_mkold|72|",
+  "按类的观察要点": "观察使用这项资源的那一刻它是否满足所需条件（例如页表项是 present），以及到达使用点的路径上有没有对应的检查或准备"
+ },
+ "候选性质": [
+  {
+   "id": "153.1",
+   "text": "调用 pmd_mkold() 时该项是 present 项（修改接口，用在非 present 项上会把项改坏）",
+   "predicate": "present",
+   "rank": 1,
+   "n_support": null,
+   "sources": [
+    {
+     "kind": "类型模板",
+     "tag": "类型预定义（接口定义域）",
+     "rule": "XV-D"
+    }
+   ],
+   "hard": true,
+   "n_need": 0,
+   "need_archs": []
+  },
+  {
+   "id": "153.2",
+   "text": "pmd_mkold() 对非 present 项（交换、迁移、device-private 等）不改变它的值（这个架构的实现自己挡住了域外输入）",
+   "predicate": "tolerates_out_of_domain",
+   "n_support": null,
+   "support_archs": [],
+   "against_archs": [],
+   "partial_archs": [],
+   "unknown_archs": [
+    "arm",
+    "arm64",
+    "powerpc",
+    "riscv",
+    "x86_64"
+   ],
+   "na_archs": [],
+   "rank": 2,
+   "sources": [
+    {
+     "kind": "架构效果",
+     "tag": "perbuild 探针（主构建配置）",
+     "rule": "PB"
+    }
+   ]
+  }
+ ],
+ "位置": {
+  "report": {
+   "file": "mm/damon/ops-common.c",
+   "line": 72,
+   "func": "damon_pmdp_mkold"
+  },
+  "use": [
+   {
+    "file": "mm/damon/ops-common.c",
+    "line": 72,
+    "func": "damon_pmdp_mkold",
+    "op": "调用 pmd_mkold()",
+    "quality": "调用行（边界记录）"
+   }
+  ],
+  "use_missing": null,
+  "provider": {
+   "riscv": [
+    "arch/riscv/include/asm/pgtable.h:614"
+   ],
+   "arm64": [
+    "arch/arm64/include/asm/pgtable.h:486"
+   ],
+   "x86_64": [
+    "arch/x86/include/asm/pgtable.h:405"
+   ],
+   "arm": [
+    "arch/arm/include/asm/pgtable-3level.h:201"
+   ],
+   "powerpc": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:1136"
+   ]
+  }
+ },
+ "逐构建处理": [
+  {
+   "build": "riscv",
+   "binding": [
+    "arch/riscv/include/asm/pgtable.h:614"
+   ],
+   "iface": "pmd_mkold",
+   "verdict": "未知",
+   "why": "探针编不过（这个构建上没有该接口或输入构造）"
+  },
+  {
+   "build": "x86_64",
+   "binding": [
+    "arch/x86/include/asm/pgtable.h:405"
+   ],
+   "iface": "pmd_mkold",
+   "verdict": "未知",
+   "why": "探针编不过（这个构建上没有该接口或输入构造）"
+  },
+  {
+   "build": "arm64",
+   "binding": [
+    "arch/arm64/include/asm/pgtable.h:486"
+   ],
+   "iface": "pmd_mkold",
+   "verdict": "未知",
+   "why": "探针编不过（这个构建上没有该接口或输入构造）"
+  },
+  {
+   "build": "arm",
+   "binding": [
+    "arch/arm/include/asm/pgtable-3level.h:201"
+   ],
+   "iface": "pmd_mkold",
+   "verdict": "未知",
+   "why": "探针编不过（这个构建上没有该接口或输入构造）"
+  },
+  {
+   "build": "powerpc",
+   "binding": [
+    "arch/powerpc/include/asm/book3s/64/pgtable.h:1136"
+   ],
+   "iface": "pmd_mkold",
+   "verdict": "未知",
+   "why": "探针编不过（这个构建上没有该接口或输入构造）"
+  }
+ ]
+}
