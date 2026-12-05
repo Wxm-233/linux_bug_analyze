@@ -1,0 +1,6673 @@
+{
+ "rev": "df2908090cda",
+ "seed": 20261204,
+ "families_total": 32,
+ "families": [
+  {
+   "id": "F01",
+   "iface": "__set_fixmap",
+   "slots": [
+    2
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/powerpc/mm/pgtable_32.c:69:map_kernel_page",
+     "line": 86,
+     "receiver_arch": "powerpc",
+     "receiver_file": "arch/powerpc/include/asm/fixmap.h",
+     "slot": 2,
+     "raw_cond": "(pte_present(*pg) | pte_hashpte(*pg)) && pgprot_val(prot)",
+     "trigger_action": "硬断言中止(BUG_ON)",
+     "required_cond": "!((pte_present(*pg) | pte_hashpte(*pg)) && pgprot_val(prot))",
+     "polarity_status": "已定向",
+     "snippet": [
+      "81: \tif (pg) {",
+      "82: \t\terr = 0;",
+      "83: \t\t/* The PTE should never be already set nor present in the",
+      "84: \t\t * hash table",
+      "85: \t\t */",
+      "86: \t\tBUG_ON((pte_present(*pg) | pte_hashpte(*pg)) && pgprot_val(prot));",
+      "87: \t\tset_pte_at(&init_mm, va, pg, pfn_pte(pa >> PAGE_SHIFT, prot));",
+      "88: \t}",
+      "89: \tsmp_wmb();",
+      "90: \treturn err;",
+      "91: }",
+      "92: "
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "arm",
+     "file": "arch/arm/mm/mmu.c",
+     "line": 391,
+     "snippet": [
+      "391: {",
+      "392: \tunsigned long vaddr = __fix_to_virt(idx);",
+      "393: \tpte_t *pte = pte_offset_fixmap(pmd_off_k(vaddr), vaddr);",
+      "394: ",
+      "395: \t/* Make sure fixmap region does not exceed available allocation. */",
+      "396: \tBUILD_BUG_ON(__fix_to_virt(__end_of_fixed_addresses) < FIXADDR_START);",
+      "397: \tBUG_ON(idx >= __end_of_fixed_addresses);",
+      "398: ",
+      "399: \t/* We support only device mappings before pgprot_kernel is set. */",
+      "400: \tif (WARN_ON(pgprot_val(prot) != pgprot_val(FIXMAP_PAGE_IO) &&",
+      "401: \t\t    pgprot_val(prot) && pgprot_val(pgprot_kernel) == 0))",
+      "402: \t\treturn;",
+      "403: ",
+      "404: \tif (pgprot_val(prot))",
+      "405: \t\tset_pte_at(NULL, vaddr, pte,",
+      "406: \t\t\tpfn_pte(phys >> PAGE_SHIFT, prot));",
+      "407: \telse",
+      "408: \t\tpte_clear(NULL, vaddr, pte);"
+     ]
+    },
+    {
+     "arch": "arm64",
+     "file": "arch/arm64/mm/fixmap.c",
+     "line": 121,
+     "snippet": [
+      "121: {",
+      "122: \tunsigned long addr = __fix_to_virt(idx);",
+      "123: \tpte_t *ptep;",
+      "124: ",
+      "125: \tBUG_ON(idx <= FIX_HOLE || idx >= __end_of_fixed_addresses);",
+      "126: ",
+      "127: \tptep = fixmap_pte(addr);",
+      "128: ",
+      "129: \tif (pgprot_val(flags)) {",
+      "130: \t\t__set_pte(ptep, pfn_pte(phys >> PAGE_SHIFT, flags));",
+      "131: \t} else {",
+      "132: \t\t__pte_clear(&init_mm, addr, ptep);",
+      "133: \t\tflush_tlb_kernel_range(addr, addr+PAGE_SIZE);",
+      "134: \t}",
+      "135: }",
+      "136: ",
+      "137: void *__init fixmap_remap_fdt(phys_addr_t dt_phys, int *size, pgprot_t prot)",
+      "138: {"
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/mm/init.c",
+     "line": 378,
+     "snippet": [
+      "378: {",
+      "379: \tunsigned long addr = __fix_to_virt(idx);",
+      "380: \tpte_t *ptep;",
+      "381: ",
+      "382: \tBUG_ON(idx <= FIX_HOLE || idx >= __end_of_fixed_addresses);",
+      "383: ",
+      "384: \tptep = &fixmap_pte[pte_index(addr)];",
+      "385: ",
+      "386: \tif (pgprot_val(prot))",
+      "387: \t\tset_pte(ptep, pfn_pte(phys >> PAGE_SHIFT, prot));",
+      "388: \telse",
+      "389: \t\tpte_clear(&init_mm, addr, ptep);",
+      "390: \tlocal_flush_tlb_page(addr);",
+      "391: }",
+      "392: ",
+      "393: static inline pte_t *__init get_pte_virt_early(phys_addr_t pa)",
+      "394: {",
+      "395: \treturn (pte_t *)((uintptr_t)pa);"
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/include/asm/fixmap.h",
+     "line": 166,
+     "snippet": [
+      "166: {",
+      "167: \tnative_set_fixmap(idx, phys, flags);",
+      "168: }",
+      "169: #endif",
+      "170: ",
+      "171: /*",
+      "172:  * FIXMAP_PAGE_NOCACHE is used for MMIO. Memory encryption is not",
+      "173:  * supported for MMIO addresses, so make sure that the memory encryption",
+      "174:  * mask is not part of the page attributes.",
+      "175:  */",
+      "176: #define FIXMAP_PAGE_NOCACHE PAGE_KERNEL_IO_NOCACHE",
+      "177: ",
+      "178: /*",
+      "179:  * Early memremap routines used for in-place encryption. The mappings created",
+      "180:  * by these routines are intended to be used as temporary mappings.",
+      "181:  */",
+      "182: void __init *early_memremap_encrypted(resource_size_t phys_addr,",
+      "183: \t\t\t\t      unsigned long size);"
+     ]
+    }
+   ],
+   "caller_sites_total": 2,
+   "caller_sites": [
+    {
+     "file": "mm/early_ioremap.c",
+     "line": 165,
+     "func": "__early_ioremap",
+     "subsystem": "mm",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "after_paging_init",
+       "kind": "包住（else）",
+       "vars": [
+        "after_paging_init"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "WARN(slot < 0, \"%s(%pa, %08lx) not found slot\\n\",\n\t\t __func__, &phys_addr, size)",
+       "kind": "提前返回",
+       "vars": [
+        "__ret_warn_on",
+        "phys_addr",
+        "size",
+        "slot"
+       ],
+       "reassigned": [
+        "phys_addr",
+        "size"
+       ]
+      },
+      {
+       "cond": "WARN_ON(!size || last_addr < phys_addr)",
+       "kind": "提前返回",
+       "vars": [
+        "__ret_warn_on",
+        "last_addr",
+        "phys_addr",
+        "size"
+       ],
+       "reassigned": [
+        "phys_addr",
+        "size"
+       ]
+      },
+      {
+       "cond": "WARN_ON(nrpages > NR_FIX_BTMAPS)",
+       "kind": "提前返回",
+       "vars": [
+        "__ret_warn_on",
+        "nrpages"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "159: \t */",
+      "160: \tidx = FIX_BTMAP_BEGIN - NR_FIX_BTMAPS*slot;",
+      "161: \twhile (nrpages > 0) {",
+      "162: \t\tif (after_paging_init)",
+      "163: \t\t\t__late_set_fixmap(idx, phys_addr, prot);",
+      "164: \t\telse",
+      "165: \t\t\t__early_set_fixmap(idx, phys_addr, prot);",
+      "166: \t\tphys_addr += PAGE_SIZE;",
+      "167: \t\t--idx;",
+      "168: \t\t--nrpages;",
+      "169: \t}"
+     ]
+    },
+    {
+     "file": "mm/early_ioremap.c",
+     "line": 214,
+     "func": "early_iounmap",
+     "subsystem": "mm",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "after_paging_init",
+       "kind": "包住（else）",
+       "vars": [
+        "after_paging_init"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "WARN(slot < 0, \"%s(%p, %08lx) not found slot\\n\",\n\t\t  __func__, addr, size)",
+       "kind": "提前返回",
+       "vars": [
+        "__ret_warn_on",
+        "addr",
+        "size",
+        "slot"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "WARN(prev_size[slot] != size,\n\t\t \"%s(%p, %08lx) [%d] size not consistent %08lx\\n\",\n\t\t  __func__, add",
+       "kind": "提前返回",
+       "vars": [
+        "__ret_warn_on",
+        "addr",
+        "prev_size",
+        "size",
+        "slot"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "WARN_ON(virt_addr < fix_to_virt(FIX_BTMAP_BEGIN))",
+       "kind": "提前返回",
+       "vars": [
+        "__ret_warn_on",
+        "virt_addr"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "208: ",
+      "209: \tidx = FIX_BTMAP_BEGIN - NR_FIX_BTMAPS*slot;",
+      "210: \twhile (nrpages > 0) {",
+      "211: \t\tif (after_paging_init)",
+      "212: \t\t\t__late_clear_fixmap(idx);",
+      "213: \t\telse",
+      "214: \t\t\t__early_set_fixmap(idx, 0, FIXMAP_PAGE_CLEAR);",
+      "215: \t\t--idx;",
+      "216: \t\t--nrpages;",
+      "217: \t}",
+      "218: \tprev_map[slot] = NULL;"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F02",
+   "iface": "set_memory_rox",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/powerpc/mm/pageattr.c:76:change_memory_attr",
+     "line": 83,
+     "receiver_arch": "powerpc",
+     "receiver_file": "arch/powerpc/include/asm/set_memory.h",
+     "slot": 0,
+     "raw_cond": "is_vmalloc_or_module_addr((void *)addr) && is_vm_area_hugepages((void *)addr)",
+     "trigger_action": "提前返回错误",
+     "required_cond": "!(is_vmalloc_or_module_addr((void *)addr) && is_vm_area_hugepages((void *)addr))",
+     "polarity_status": "已定向",
+     "snippet": [
+      "78: \tunsigned long size = numpages * PAGE_SIZE;",
+      "79: ",
+      "80: \tif (!numpages)",
+      "81: \t\treturn 0;",
+      "82: ",
+      "83: \tif (WARN_ON_ONCE(is_vmalloc_or_module_addr((void *)addr) &&",
+      "84: \t\t\t is_vm_area_hugepages((void *)addr)))",
+      "85: \t\treturn -EINVAL;",
+      "86: ",
+      "87: #ifdef CONFIG_PPC_BOOK3S_64",
+      "88: \t/*",
+      "89: \t * On hash, the linear mapping is not in the Linux page table so"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "x86",
+     "file": "arch/x86/mm/pat/set_memory.c",
+     "line": 2339,
+     "snippet": [
+      "2339: {",
+      "2340: \tpgprot_t clr = __pgprot(_PAGE_RW | _PAGE_DIRTY);",
+      "2341: ",
+      "2342: \tif (__supported_pte_mask & _PAGE_NX)",
+      "2343: \t\tclr.pgprot |= _PAGE_NX;",
+      "2344: ",
+      "2345: \treturn change_page_attr_set_clr(&addr, numpages, __pgprot(0), clr, 0,",
+      "2346: \t\t\t\t\tCPA_COLLAPSE, NULL);",
+      "2347: }",
+      "2348: ",
+      "2349: int set_memory_rw(unsigned long addr, int numpages)",
+      "2350: {",
+      "2351: \treturn change_page_attr_set(&addr, numpages, __pgprot(_PAGE_RW), 0);",
+      "2352: }",
+      "2353: ",
+      "2354: int set_memory_np(unsigned long addr, int numpages)",
+      "2355: {",
+      "2356: \treturn change_page_attr_clear(&addr, numpages, __pgprot(_PAGE_PRESENT), 0);"
+     ]
+    }
+   ],
+   "caller_sites_total": 4,
+   "caller_sites": [
+    {
+     "file": "include/linux/filter.h",
+     "line": 1169,
+     "func": "bpf_jit_binary_lock_ro",
+     "subsystem": "include",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "1163: }",
+      "1164: ",
+      "1165: static inline int __must_check",
+      "1166: bpf_jit_binary_lock_ro(struct bpf_binary_header *hdr)",
+      "1167: {",
+      "1168: \tset_vm_flush_reset_perms(hdr);",
+      "1169: \treturn set_memory_rox((unsigned long)hdr, hdr->size >> PAGE_SHIFT);",
+      "1170: }",
+      "1171: ",
+      "1172: enum skb_drop_reason",
+      "1173: sk_filter_trim_cap(struct sock *sk, struct sk_buff *skb, unsigned int cap);"
+     ]
+    },
+    {
+     "file": "kernel/bpf/core.c",
+     "line": 942,
+     "func": "alloc_new_pack",
+     "subsystem": "kernel",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "!bpf_jit_mem_is_rox()",
+       "kind": "包住（then）",
+       "vars": [],
+       "reassigned": []
+      },
+      {
+       "cond": "!pack",
+       "kind": "提前返回",
+       "vars": [
+        "pack"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!pack->ptr",
+       "kind": "提前返回",
+       "vars": [
+        "pack"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "936: ",
+      "937: \tif (static_branch_unlikely(&bpf_pred_flush_enabled))",
+      "938: \t\tpack->arch_flush_needed = true;",
+      "939: \tif (!bpf_jit_mem_is_rox()) {",
+      "940: \t\tbpf_fill_ill_insns(pack->ptr, BPF_PROG_PACK_SIZE);",
+      "941: \t\tset_vm_flush_reset_perms(pack->ptr);",
+      "942: \t\terr = set_memory_rox((unsigned long)pack->ptr,",
+      "943: \t\t\t\t     BPF_PROG_PACK_SIZE / PAGE_SIZE);",
+      "944: \t\tif (err)",
+      "945: \t\t\tgoto out;",
+      "946: \t}"
+     ]
+    },
+    {
+     "file": "kernel/bpf/core.c",
+     "line": 980,
+     "func": "bpf_prog_pack_alloc",
+     "subsystem": "kernel",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "ptr && !bpf_jit_mem_is_rox()",
+       "kind": "包住（then）",
+       "vars": [
+        "ptr"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "size > BPF_PROG_PACK_SIZE",
+       "kind": "包住（then）",
+       "vars": [
+        "size"
+       ],
+       "reassigned": [
+        "size"
+       ]
+      }
+     ],
+     "snippet": [
+      "974: \t\tptr = bpf_jit_alloc_exec(size);",
+      "975: \t\tif (ptr && !bpf_jit_mem_is_rox()) {",
+      "976: \t\t\tint err;",
+      "977: ",
+      "978: \t\t\tbpf_fill_ill_insns(ptr, size);",
+      "979: \t\t\tset_vm_flush_reset_perms(ptr);",
+      "980: \t\t\terr = set_memory_rox((unsigned long)ptr,",
+      "981: \t\t\t\t\t     size / PAGE_SIZE);",
+      "982: \t\t\tif (err) {",
+      "983: \t\t\t\tbpf_jit_free_exec(ptr);",
+      "984: \t\t\t\tptr = NULL;"
+     ]
+    },
+    {
+     "file": "kernel/bpf/trampoline.c",
+     "line": 1511,
+     "func": "arch_protect_bpf_trampoline",
+     "subsystem": "kernel",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "1505: \tbpf_jit_free_exec(image);",
+      "1506: }",
+      "1507: ",
+      "1508: int __weak arch_protect_bpf_trampoline(void *image, unsigned int size)",
+      "1509: {",
+      "1510: \tWARN_ON_ONCE(size > PAGE_SIZE);",
+      "1511: \treturn set_memory_rox((long)image, 1);",
+      "1512: }",
+      "1513: ",
+      "1514: int __weak arch_bpf_trampoline_size(const struct btf_func_model *m, u32 flags,",
+      "1515: \t\t\t\t    struct bpf_tramp_nodes *tnodes, void *func_addr)"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F03",
+   "iface": "dmi_alloc",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/x86/kernel/setup.c:259:extend_brk",
+     "line": 267,
+     "receiver_arch": "x86",
+     "receiver_file": "arch/x86/include/asm/dmi.h",
+     "slot": 0,
+     "raw_cond": "(char *)(_brk_end + size) > __brk_limit",
+     "trigger_action": "硬断言中止(BUG_ON)",
+     "required_cond": "(char *)(_brk_end + size) <= __brk_limit",
+     "polarity_status": "已定向",
+     "snippet": [
+      "262: ",
+      "263: \tBUG_ON(_brk_start == 0);",
+      "264: \tBUG_ON(align & mask);",
+      "265: ",
+      "266: \t_brk_end = (_brk_end + mask) & ~mask;",
+      "267: \tBUG_ON((char *)(_brk_end + size) > __brk_limit);",
+      "268: ",
+      "269: \tret = (void *)_brk_end;",
+      "270: \t_brk_end += size;",
+      "271: ",
+      "272: \tmemset(ret, 0, size);",
+      "273: "
+     ]
+    }
+   ],
+   "other_arch_impls": [],
+   "caller_sites_total": 10,
+   "caller_sites": [
+    {
+     "file": "drivers/firmware/dmi_scan.c",
+     "line": 81,
+     "func": "dmi_string",
+     "subsystem": "drivers",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "bp == dmi_empty_string",
+       "kind": "提前返回",
+       "vars": [
+        "bp",
+        "dmi_empty_string"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "75: \tsize_t len;",
+      "76: ",
+      "77: \tif (bp == dmi_empty_string)",
+      "78: \t\treturn dmi_empty_string;",
+      "79: ",
+      "80: \tlen = strlen(bp) + 1;",
+      "81: \tstr = dmi_alloc(len);",
+      "82: \tif (str != NULL)",
+      "83: \t\tstrcpy(str, bp);",
+      "84: ",
+      "85: \treturn str;"
+     ]
+    },
+    {
+     "file": "drivers/firmware/dmi_scan.c",
+     "line": 225,
+     "func": "dmi_save_release",
+     "subsystem": "drivers",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "dmi_ident[slot] || dm->length < index",
+       "kind": "提前返回",
+       "vars": [
+        "dm",
+        "dmi_ident",
+        "index",
+        "slot"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "*major == 0xFF && *minor == 0xFF",
+       "kind": "提前返回",
+       "vars": [
+        "major",
+        "minor"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "219: \t/* As per the spec, if the system doesn't support this field,",
+      "220: \t * the value is FF",
+      "221: \t */",
+      "222: \tif (*major == 0xFF && *minor == 0xFF)",
+      "223: \t\treturn;",
+      "224: ",
+      "225: \ts = dmi_alloc(8);",
+      "226: \tif (!s)",
+      "227: \t\treturn;",
+      "228: ",
+      "229: \tsprintf(s, \"%u.%u\", *major, *minor);"
+     ]
+    },
+    {
+     "file": "drivers/firmware/dmi_scan.c",
+     "line": 255,
+     "func": "dmi_save_uuid",
+     "subsystem": "drivers",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "dmi_ident[slot] || dm->length < index + 16",
+       "kind": "提前返回",
+       "vars": [
+        "dm",
+        "dmi_ident",
+        "index",
+        "slot"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "is_ff || is_00",
+       "kind": "提前返回",
+       "vars": [
+        "is_00",
+        "is_ff"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "249: \t\t\tis_ff = 0;",
+      "250: \t}",
+      "251: ",
+      "252: \tif (is_ff || is_00)",
+      "253: \t\treturn;",
+      "254: ",
+      "255: \ts = dmi_alloc(16*2+4+1);",
+      "256: \tif (!s)",
+      "257: \t\treturn;",
+      "258: ",
+      "259: \t/*"
+     ]
+    },
+    {
+     "file": "drivers/firmware/dmi_scan.c",
+     "line": 281,
+     "func": "dmi_save_type",
+     "subsystem": "drivers",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "dmi_ident[slot] || dm->length <= index",
+       "kind": "提前返回",
+       "vars": [
+        "dm",
+        "dmi_ident",
+        "index",
+        "slot"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "275: \tconst u8 *d;",
+      "276: \tchar *s;",
+      "277: ",
+      "278: \tif (dmi_ident[slot] || dm->length <= index)",
+      "279: \t\treturn;",
+      "280: ",
+      "281: \ts = dmi_alloc(4);",
+      "282: \tif (!s)",
+      "283: \t\treturn;",
+      "284: ",
+      "285: \td = (u8 *) dm + index;"
+     ]
+    },
+    {
+     "file": "drivers/firmware/dmi_scan.c",
+     "line": 298,
+     "func": "dmi_save_one_device",
+     "subsystem": "drivers",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "dmi_find_device(type, name, NULL)",
+       "kind": "提前返回",
+       "vars": [
+        "name",
+        "type"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "292: \tstruct dmi_device *dev;",
+      "293: ",
+      "294: \t/* No duplicate device */",
+      "295: \tif (dmi_find_device(type, name, NULL))",
+      "296: \t\treturn;",
+      "297: ",
+      "298: \tdev = dmi_alloc(sizeof(*dev) + strlen(name) + 1);",
+      "299: \tif (!dev)",
+      "300: \t\treturn;",
+      "301: ",
+      "302: \tdev->type = type;"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F04",
+   "iface": "arch_prepare_bpf_trampoline",
+   "slots": [
+    4
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/arm64/net/bpf_jit_comp.c:2701:prepare_trampoline",
+     "line": 2731,
+     "receiver_arch": "arm64",
+     "receiver_file": "arch/arm64/net/bpf_jit_comp.c",
+     "slot": 4,
+     "raw_cond": "(flags & BPF_TRAMP_F_INDIRECT) && (flags & ~(BPF_TRAMP_F_INDIRECT | BPF_TRAMP_F_RET_FENTRY_RET))",
+     "trigger_action": "仅告警后可能继续(WARN_ON_ONCE)",
+     "required_cond": "!((flags & BPF_TRAMP_F_INDIRECT) && (flags & ~(BPF_TRAMP_F_INDIRECT | BPF_TRAMP_F_RET_FENTRY_RET)))",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "2726: \t * incompatible with F_CALL_ORIG | F_SKIP_FRAME | F_IP_ARG because",
+      "2727: \t * @func_addr. Arena conversion relies on this: bpf_tramp_arena_base()",
+      "2728: \t * only returns a base for the indirect trampoline, which therefore",
+      "2729: \t * never calls the original function with converted arguments.",
+      "2730: \t */",
+      "2731: \tWARN_ON_ONCE((flags & BPF_TRAMP_F_INDIRECT) &&",
+      "2732: \t\t     (flags & ~(BPF_TRAMP_F_INDIRECT | BPF_TRAMP_F_RET_FENTRY_RET)));",
+      "2733: ",
+      "2734: \tarena_base = bpf_tramp_arena_base(m, tnodes, flags);",
+      "2735: ",
+      "2736: \t/* trampoline stack layout:",
+      "2737: \t *                    [ parent ip         ]"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "powerpc",
+     "file": "arch/powerpc/net/bpf_jit_comp.c",
+     "line": 1206,
+     "snippet": [
+      "1206: {",
+      "1207: \tu32 size = image_end - image;",
+      "1208: \tvoid *rw_image, *tmp;",
+      "1209: \tint ret;",
+      "1210: ",
+      "1211: \t/*",
+      "1212: \t * rw_image doesn't need to be in module memory range, so we can",
+      "1213: \t * use kvmalloc.",
+      "1214: \t */",
+      "1215: \trw_image = kvmalloc(size, GFP_KERNEL);",
+      "1216: \tif (!rw_image)",
+      "1217: \t\treturn -ENOMEM;",
+      "1218: ",
+      "1219: \tret = __arch_prepare_bpf_trampoline(im, rw_image, rw_image + size, image, m,",
+      "1220: \t\t\t\t\t    flags, tnodes, func_addr);",
+      "1221: \tif (ret < 0)",
+      "1222: \t\tgoto out;",
+      "1223: "
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/net/bpf_jit_comp64.c",
+     "line": 1328,
+     "snippet": [
+      "1328: {",
+      "1329: \tint ret;",
+      "1330: \tvoid *image, *res;",
+      "1331: \tstruct rv_jit_context ctx;",
+      "1332: \tu32 size = ro_image_end - ro_image;",
+      "1333: ",
+      "1334: \timage = kvmalloc(size, GFP_KERNEL);",
+      "1335: \tif (!image)",
+      "1336: \t\treturn -ENOMEM;",
+      "1337: ",
+      "1338: \tctx.ninsns = 0;",
+      "1339: \tctx.insns = image;",
+      "1340: \tctx.ro_insns = ro_image;",
+      "1341: \tret = __arch_prepare_bpf_trampoline(im, m, tnodes, func_addr, flags, &ctx);",
+      "1342: \tif (ret < 0)",
+      "1343: \t\tgoto out;",
+      "1344: ",
+      "1345: \tif (WARN_ON(size < ninsns_rvoff(ctx.ninsns))) {"
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/net/bpf_jit_comp.c",
+     "line": 3786,
+     "snippet": [
+      "3786: {",
+      "3787: \tvoid *rw_image, *tmp;",
+      "3788: \tint ret;",
+      "3789: \tu32 size = image_end - image;",
+      "3790: ",
+      "3791: \t/* rw_image doesn't need to be in module memory range, so we can",
+      "3792: \t * use kvmalloc.",
+      "3793: \t */",
+      "3794: \trw_image = kvmalloc(size, GFP_KERNEL);",
+      "3795: \tif (!rw_image)",
+      "3796: \t\treturn -ENOMEM;",
+      "3797: ",
+      "3798: \tret = __arch_prepare_bpf_trampoline(im, rw_image, rw_image + size, image, m,",
+      "3799: \t\t\t\t\t    flags, tnodes, func_addr);",
+      "3800: \tif (ret < 0)",
+      "3801: \t\tgoto out;",
+      "3802: ",
+      "3803: \ttmp = bpf_arch_text_copy(image, rw_image, size);"
+     ]
+    }
+   ],
+   "caller_sites_total": 2,
+   "caller_sites": [
+    {
+     "file": "kernel/bpf/bpf_struct_ops.c",
+     "line": 669,
+     "func": "bpf_struct_ops_prepare_trampoline",
+     "subsystem": "kernel",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "size <= 0",
+       "kind": "提前返回",
+       "vars": [
+        "size"
+       ],
+       "reassigned": [
+        "size"
+       ]
+      }
+     ],
+     "snippet": [
+      "663: \t\timage = bpf_struct_ops_image_alloc();",
+      "664: \t\tif (IS_ERR(image))",
+      "665: \t\t\treturn PTR_ERR(image);",
+      "666: \t\timage_off = 0;",
+      "667: \t}",
+      "668: ",
+      "669: \tsize = arch_prepare_bpf_trampoline(NULL, image + image_off,",
+      "670: \t\t\t\t\t   image + image_off + size,",
+      "671: \t\t\t\t\t   model, flags, tnodes, stub_func);",
+      "672: \tif (size <= 0) {",
+      "673: \t\tif (image != *_image)"
+     ]
+    },
+    {
+     "file": "kernel/bpf/trampoline.c",
+     "line": 780,
+     "func": "bpf_trampoline_update",
+     "subsystem": "kernel",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "IS_ERR(tnodes)",
+       "kind": "提前返回",
+       "vars": [
+        "tnodes"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "total == 0",
+       "kind": "提前返回",
+       "vars": [
+        "total"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "size < 0",
+       "kind": "提前返回",
+       "vars": [
+        "size"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "size > PAGE_SIZE",
+       "kind": "提前返回",
+       "vars": [
+        "size"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "IS_ERR(im)",
+       "kind": "提前返回",
+       "vars": [
+        "im"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "774: \tim = bpf_tramp_image_alloc(tr->key, size);",
+      "775: \tif (IS_ERR(im)) {",
+      "776: \t\terr = PTR_ERR(im);",
+      "777: \t\tgoto out;",
+      "778: \t}",
+      "779: ",
+      "780: \terr = arch_prepare_bpf_trampoline(im, im->image, im->image + size,",
+      "781: \t\t\t\t\t  &tr->func.model, tr->flags, tnodes,",
+      "782: \t\t\t\t\t  tr->func.addr);",
+      "783: \tif (err < 0)",
+      "784: \t\tgoto out_free;"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F05",
+   "iface": "huge_pte_alloc",
+   "slots": [
+    2,
+    3
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/arm64/mm/hugetlbpage.c:239:huge_pte_alloc",
+     "line": 262,
+     "receiver_arch": "arm64",
+     "receiver_file": "arch/arm64/mm/hugetlbpage.c",
+     "slot": 2,
+     "raw_cond": "addr & (sz - 1)",
+     "trigger_action": "仅告警后可能继续(WARN_ON)",
+     "required_cond": "(addr & (sz - 1)) == 0",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "257: \t} else if (sz == (CONT_PTE_SIZE)) {",
+      "258: \t\tpmdp = pmd_alloc(mm, pudp, addr);",
+      "259: \t\tif (!pmdp)",
+      "260: \t\t\treturn NULL;",
+      "261: ",
+      "262: \t\tWARN_ON(addr & (sz - 1));",
+      "263: \t\tptep = pte_alloc_huge(mm, pmdp, addr);",
+      "264: \t} else if (sz == PMD_SIZE) {",
+      "265: \t\tif (want_pmd_share(vma, addr) && pud_none(READ_ONCE(*pudp)))",
+      "266: \t\t\tptep = huge_pmd_share(mm, vma, addr, pudp);",
+      "267: \t\telse",
+      "268: \t\t\tptep = (pte_t *)pmd_alloc(mm, pudp, addr);"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "powerpc",
+     "file": "arch/powerpc/mm/hugetlbpage.c",
+     "line": 45,
+     "snippet": [
+      "45: {",
+      "46: \tp4d_t *p4d;",
+      "47: \tpud_t *pud;",
+      "48: \tpmd_t *pmd;",
+      "49: ",
+      "50: \taddr &= ~(sz - 1);",
+      "51: ",
+      "52: \tp4d = p4d_offset(pgd_offset(mm, addr), addr);",
+      "53: \tif (!mm_pud_folded(mm) && sz >= P4D_SIZE)",
+      "54: \t\treturn (pte_t *)p4d;",
+      "55: ",
+      "56: \tpud = pud_alloc(mm, p4d, addr);",
+      "57: \tif (!pud)",
+      "58: \t\treturn NULL;",
+      "59: \tif (!mm_pmd_folded(mm) && sz >= PUD_SIZE)",
+      "60: \t\treturn (pte_t *)pud;",
+      "61: ",
+      "62: \tpmd = pmd_alloc(mm, pud, addr);"
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/mm/hugetlbpage.c",
+     "line": 34,
+     "snippet": [
+      "34: {",
+      "35: \tunsigned long order;",
+      "36: \tpte_t *pte = NULL;",
+      "37: \tpgd_t *pgd;",
+      "38: \tp4d_t *p4d;",
+      "39: \tpud_t *pud;",
+      "40: \tpmd_t *pmd;",
+      "41: ",
+      "42: \tpgd = pgd_offset(mm, addr);",
+      "43: \tp4d = p4d_alloc(mm, pgd, addr);",
+      "44: \tif (!p4d)",
+      "45: \t\treturn NULL;",
+      "46: ",
+      "47: \tpud = pud_alloc(mm, p4d, addr);",
+      "48: \tif (!pud)",
+      "49: \t\treturn NULL;",
+      "50: ",
+      "51: \tif (sz == PUD_SIZE) {"
+     ]
+    }
+   ],
+   "caller_sites_total": 5,
+   "caller_sites": [
+    {
+     "file": "fs/proc/task_mmu.c",
+     "line": 3050,
+     "func": "pagemap_scan_hugetlb_hole_wp",
+     "subsystem": "fs",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "3044: \tstruct mm_struct *mm = vma->vm_mm;",
+      "3045: \tspinlock_t *ptl;",
+      "3046: \tpte_t *ptep;",
+      "3047: \tpte_t pte;",
+      "3048: ",
+      "3049: \tfor (addr = ALIGN_DOWN(addr, psize); addr < end; addr += psize) {",
+      "3050: \t\tptep = huge_pte_alloc(mm, vma, addr, psize);",
+      "3051: \t\tif (!ptep)",
+      "3052: \t\t\treturn -ENOMEM;",
+      "3053: ",
+      "3054: \t\ti_mmap_lock_write(vma->vm_file->f_mapping);"
+     ]
+    },
+    {
+     "file": "mm/hugetlb.c",
+     "line": 4927,
+     "func": "copy_hugetlb_page_range",
+     "subsystem": "mm",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "!src_pte",
+       "kind": "提前返回",
+       "vars": [
+        "src_pte"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "4921: \t\tspinlock_t *src_ptl, *dst_ptl;",
+      "4922: \t\tsrc_pte = hugetlb_walk(src_vma, addr, sz);",
+      "4923: \t\tif (!src_pte) {",
+      "4924: \t\t\taddr |= last_addr_mask;",
+      "4925: \t\t\tcontinue;",
+      "4926: \t\t}",
+      "4927: \t\tdst_pte = huge_pte_alloc(dst, dst_vma, addr, sz);",
+      "4928: \t\tif (!dst_pte) {",
+      "4929: \t\t\tret = -ENOMEM;",
+      "4930: \t\t\tbreak;",
+      "4931: \t\t}"
+     ]
+    },
+    {
+     "file": "mm/hugetlb.c",
+     "line": 5179,
+     "func": "move_hugetlb_page_tables",
+     "subsystem": "mm",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "!src_pte",
+       "kind": "提前返回",
+       "vars": [
+        "src_pte"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "huge_pte_none(huge_ptep_get(mm, old_addr, src_pte))",
+       "kind": "提前返回",
+       "vars": [
+        "mm",
+        "old_addr",
+        "src_pte"
+       ],
+       "reassigned": [
+        "old_addr"
+       ]
+      },
+      {
+       "cond": "huge_pmd_unshare(&tlb, vma, old_addr, src_pte)",
+       "kind": "提前返回",
+       "vars": [
+        "old_addr",
+        "src_pte",
+        "tlb",
+        "vma"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "5173: \t\tif (huge_pmd_unshare(&tlb, vma, old_addr, src_pte)) {",
+      "5174: \t\t\told_addr |= last_addr_mask;",
+      "5175: \t\t\tnew_addr |= last_addr_mask;",
+      "5176: \t\t\tcontinue;",
+      "5177: \t\t}",
+      "5178: ",
+      "5179: \t\tdst_pte = huge_pte_alloc(mm, new_vma, new_addr, sz);",
+      "5180: \t\tif (!dst_pte)",
+      "5181: \t\t\tbreak;",
+      "5182: ",
+      "5183: \t\tmove_huge_pte(vma, old_addr, new_addr, src_pte, dst_pte, sz);"
+     ]
+    },
+    {
+     "file": "mm/hugetlb.c",
+     "line": 6040,
+     "func": "hugetlb_fault",
+     "subsystem": "mm",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "6034: \t/*",
+      "6035: \t * Acquire vma lock before calling huge_pte_alloc and hold",
+      "6036: \t * until finished with vmf.pte.  This prevents huge_pmd_unshare from",
+      "6037: \t * being called elsewhere and making the vmf.pte no longer valid.",
+      "6038: \t */",
+      "6039: \thugetlb_vma_lock_read(vma);",
+      "6040: \tvmf.pte = huge_pte_alloc(mm, vma, vmf.address, huge_page_size(h));",
+      "6041: \tif (!vmf.pte) {",
+      "6042: \t\thugetlb_vma_unlock_read(vma);",
+      "6043: \t\tmutex_unlock(&hugetlb_fault_mutex_table[hash]);",
+      "6044: \t\treturn VM_FAULT_OOM;"
+     ]
+    },
+    {
+     "file": "mm/hugetlb.c",
+     "line": 6539,
+     "func": "hugetlb_change_protection",
+     "subsystem": "mm",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "!uffd_wp",
+       "kind": "提前返回",
+       "vars": [
+        "uffd_wp"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!ptep",
+       "kind": "包住（then）",
+       "vars": [
+        "ptep"
+       ],
+       "reassigned": [
+        "ptep"
+       ]
+      }
+     ],
+     "snippet": [
+      "6533: \t\t\t\tcontinue;",
+      "6534: \t\t\t}",
+      "6535: \t\t\t/*",
+      "6536: \t\t\t * Userfaultfd wr-protect requires pgtable",
+      "6537: \t\t\t * pre-allocations to install pte markers.",
+      "6538: \t\t\t */",
+      "6539: \t\t\tptep = huge_pte_alloc(mm, vma, address, psize);",
+      "6540: \t\t\tif (!ptep) {",
+      "6541: \t\t\t\tpages = -ENOMEM;",
+      "6542: \t\t\t\tbreak;",
+      "6543: \t\t\t}"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F06",
+   "iface": "arch_get_unmapped_area",
+   "slots": [
+    1
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/powerpc/mm/book3s64/slice.c:428:slice_get_unmapped_area",
+     "line": 449,
+     "receiver_arch": "powerpc",
+     "receiver_file": "arch/powerpc/mm/book3s64/slice.c",
+     "slot": 1,
+     "raw_cond": "addr & (page_size - 1)",
+     "trigger_action": "提前返回错误",
+     "required_cond": "(addr & (page_size - 1)) == 0",
+     "polarity_status": "已定向",
+     "snippet": [
+      "444: \tif (len > high_limit)",
+      "445: \t\treturn -ENOMEM;",
+      "446: \tif (len & (page_size - 1))",
+      "447: \t\treturn -EINVAL;",
+      "448: \tif (fixed) {",
+      "449: \t\tif (addr & (page_size - 1))",
+      "450: \t\t\treturn -EINVAL;",
+      "451: \t\tif (addr > high_limit - len)",
+      "452: \t\t\treturn -ENOMEM;",
+      "453: \t}",
+      "454: ",
+      "455: \tif (high_limit > mm_ctx_slb_addr_limit(&mm->context)) {"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "arm",
+     "file": "arch/arm/mm/mmap.c",
+     "line": 33,
+     "snippet": [
+      "33: {",
+      "34: \tstruct mm_struct *mm = current->mm;",
+      "35: \tstruct vm_area_struct *vma;",
+      "36: \tint do_align = 0;",
+      "37: \tint aliasing = cache_is_vipt_aliasing();",
+      "38: \tstruct vm_unmapped_area_info info = {};",
+      "39: ",
+      "40: \t/*",
+      "41: \t * We only need to do colour alignment if either the I or D",
+      "42: \t * caches alias.",
+      "43: \t */",
+      "44: \tif (aliasing)",
+      "45: \t\tdo_align = filp || (flags & MAP_SHARED);",
+      "46: ",
+      "47: \t/*",
+      "48: \t * We enforce the MAP_FIXED case.",
+      "49: \t */",
+      "50: \tif (flags & MAP_FIXED) {"
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/kernel/sys_x86_64.c",
+     "line": 129,
+     "snippet": [
+      "129: {",
+      "130: \tstruct mm_struct *mm = current->mm;",
+      "131: \tstruct vm_area_struct *vma;",
+      "132: \tstruct vm_unmapped_area_info info = {};",
+      "133: \tunsigned long begin, end;",
+      "134: ",
+      "135: \tif (flags & MAP_FIXED)",
+      "136: \t\treturn addr;",
+      "137: ",
+      "138: \tfind_start_end(addr, flags, &begin, &end);",
+      "139: ",
+      "140: \tif (len > end)",
+      "141: \t\treturn -ENOMEM;",
+      "142: ",
+      "143: \tif (addr) {",
+      "144: \t\taddr = PAGE_ALIGN(addr);",
+      "145: \t\tvma = find_vma(mm, addr);",
+      "146: \t\tif (end - len >= addr &&"
+     ]
+    }
+   ],
+   "caller_sites_total": 1,
+   "caller_sites": [
+    {
+     "file": "mm/mmap.c",
+     "line": 822,
+     "func": "mm_get_unmapped_area_vmaflags",
+     "subsystem": "mm",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "mm_flags_test(MMF_TOPDOWN, current->mm)",
+       "kind": "提前返回",
+       "vars": [],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "816: \t\tunsigned long len, unsigned long pgoff, unsigned long flags,",
+      "817: \t\tvma_flags_t vma_flags)",
+      "818: {",
+      "819: \tif (mm_flags_test(MMF_TOPDOWN, current->mm))",
+      "820: \t\treturn arch_get_unmapped_area_topdown(filp, addr, len, pgoff,",
+      "821: \t\t\t\tflags, vma_flags_to_legacy(vma_flags));",
+      "822: \treturn arch_get_unmapped_area(filp, addr, len, pgoff, flags,",
+      "823: \t\t\tvma_flags_to_legacy(vma_flags));",
+      "824: }",
+      "825: ",
+      "826: unsigned long"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F07",
+   "iface": "__switch_to_vector",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/riscv/include/asm/vector.h:376:__switch_to_vector",
+     "line": 381,
+     "receiver_arch": "riscv",
+     "receiver_file": "arch/riscv/include/asm/vector.h",
+     "slot": 0,
+     "raw_cond": "prev->thread.riscv_v_flags & RISCV_V_CTX_DEPTH_MASK",
+     "trigger_action": "仅告警后可能继续(WARN_ON)",
+     "required_cond": "(prev->thread.riscv_v_flags & RISCV_V_CTX_DEPTH_MASK) == 0",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "376: {",
+      "377: \tstruct pt_regs *regs;",
+      "378: ",
+      "379: \tif (riscv_preempt_v_started(prev)) {",
+      "380: \t\tif (riscv_v_is_on()) {",
+      "381: \t\t\tWARN_ON(prev->thread.riscv_v_flags & RISCV_V_CTX_DEPTH_MASK);",
+      "382: \t\t\triscv_v_disable();",
+      "383: \t\t\tprev->thread.riscv_v_flags |= RISCV_PREEMPT_V_IN_SCHEDULE;",
+      "384: \t\t}",
+      "385: \t\tif (riscv_preempt_v_dirty(prev)) {",
+      "386: \t\t\t__riscv_v_vstate_save(&prev->thread.kernel_vstate,",
+      "387: \t\t\t\t\t      prev->thread.kernel_vstate.datap);"
+     ]
+    }
+   ],
+   "other_arch_impls": [],
+   "caller_sites_total": 1,
+   "caller_sites": [
+    {
+     "file": "kernel/sched/core.c",
+     "line": 5526,
+     "func": "context_switch",
+     "subsystem": "kernel",
+     "builds": [
+      "riscv"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "switch_to(prev, next, prev)",
+       "kind": "包住（then）",
+       "vars": [],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "5520: \t */",
+      "5521: \trseq_sched_switch_event(next);",
+      "5522: ",
+      "5523: \tprepare_lock_switch(rq, next, rf);",
+      "5524: ",
+      "5525: \t/* Here we just switch the register state and the stack. */",
+      "5526: \tswitch_to(prev, next, prev);",
+      "5527: \tbarrier();",
+      "5528: ",
+      "5529: \treturn finish_task_switch(prev);",
+      "5530: }"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F08",
+   "iface": "vmemmap_free",
+   "slots": [
+    0,
+    1
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/arm64/mm/mmu.c:1857:vmemmap_free",
+     "line": 1858,
+     "receiver_arch": "arm64",
+     "receiver_file": "arch/arm64/mm/mmu.c",
+     "slot": 0,
+     "raw_cond": "(start < VMEMMAP_START) || (end > VMEMMAP_END)",
+     "trigger_action": "仅告警后可能继续(WARN_ON)",
+     "required_cond": "start >= VMEMMAP_START && end <= VMEMMAP_END",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "1853: ",
+      "1854: #ifdef CONFIG_MEMORY_HOTPLUG",
+      "1855: void vmemmap_free(unsigned long start, unsigned long end,",
+      "1856: \t\tstruct vmem_altmap *altmap)",
+      "1857: {",
+      "1858: \tWARN_ON((start < VMEMMAP_START) || (end > VMEMMAP_END));",
+      "1859: ",
+      "1860: \tunmap_hotplug_range(start, end, true, altmap);",
+      "1861: \tfree_empty_tables(start, end, VMEMMAP_START, VMEMMAP_END);",
+      "1862: }",
+      "1863: #endif /* CONFIG_MEMORY_HOTPLUG */",
+      "1864: "
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "powerpc",
+     "file": "arch/powerpc/mm/init_64.c",
+     "line": 380,
+     "snippet": [
+      "380: {",
+      "381: #ifdef CONFIG_PPC_BOOK3S_64",
+      "382: \tif (radix_enabled())",
+      "383: \t\treturn radix__vmemmap_free(start, end, altmap);",
+      "384: #endif",
+      "385: \treturn __vmemmap_free(start, end, altmap);",
+      "386: }",
+      "387: ",
+      "388: #endif",
+      "389: ",
+      "390: #endif /* CONFIG_SPARSEMEM_VMEMMAP */",
+      "391: ",
+      "392: #ifdef CONFIG_PPC_BOOK3S_64",
+      "393: unsigned int mmu_lpid_bits;",
+      "394: #ifdef CONFIG_KVM_BOOK3S_HV_POSSIBLE",
+      "395: EXPORT_SYMBOL_GPL(mmu_lpid_bits);",
+      "396: #endif",
+      "397: unsigned int mmu_pid_bits;"
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/mm/init.c",
+     "line": 1749,
+     "snippet": [
+      "1749: {",
+      "1750: \tremove_pgd_mapping(start, end, true, altmap);",
+      "1751: }",
+      "1752: #endif /* CONFIG_MEMORY_HOTPLUG */"
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/mm/init_64.c",
+     "line": 1259,
+     "snippet": [
+      "1259: {",
+      "1260: \tVM_BUG_ON(!PAGE_ALIGNED(start));",
+      "1261: \tVM_BUG_ON(!PAGE_ALIGNED(end));",
+      "1262: ",
+      "1263: \tremove_pagetable(start, end, false, altmap);",
+      "1264: }",
+      "1265: ",
+      "1266: static void __meminit",
+      "1267: kernel_physical_mapping_remove(unsigned long start, unsigned long end)",
+      "1268: {",
+      "1269: \tstart = (unsigned long)__va(start);",
+      "1270: \tend = (unsigned long)__va(end);",
+      "1271: ",
+      "1272: \tremove_pagetable(start, end, true, NULL);",
+      "1273: }",
+      "1274: ",
+      "1275: void __ref arch_remove_memory(u64 start, u64 size, struct vmem_altmap *altmap,",
+      "1276: \t\t\t      struct dev_pagemap *pgmap)"
+     ]
+    }
+   ],
+   "caller_sites_total": 2,
+   "caller_sites": [
+    {
+     "file": "mm/sparse-vmemmap.c",
+     "line": 701,
+     "func": "depopulate_section_memmap",
+     "subsystem": "mm",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "695: \t\tstruct vmem_altmap *altmap, struct dev_pagemap *pgmap)",
+      "696: {",
+      "697: \tunsigned long start = (unsigned long) pfn_to_page(pfn);",
+      "698: \tunsigned long end = start + nr_pages * sizeof(struct page);",
+      "699: ",
+      "700: \tmemmap_pages_add(-section_nr_vmemmap_pages(pfn, nr_pages, altmap, pgmap));",
+      "701: \tvmemmap_free(start, end, altmap);",
+      "702: }",
+      "703: ",
+      "704: static void free_map_bootmem(struct page *memmap)",
+      "705: {"
+     ]
+    },
+    {
+     "file": "mm/sparse-vmemmap.c",
+     "line": 712,
+     "func": "free_map_bootmem",
+     "subsystem": "mm",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "706: \tunsigned long start = (unsigned long)memmap;",
+      "707: \tunsigned long end = (unsigned long)(memmap + PAGES_PER_SECTION);",
+      "708: \tunsigned long pfn = page_to_pfn(memmap);",
+      "709: ",
+      "710: \tmemmap_boot_pages_add(-section_nr_vmemmap_pages(pfn, PAGES_PER_SECTION,",
+      "711: \t\t\t\t\t\t\tNULL, NULL));",
+      "712: \tvmemmap_free(start, end, NULL);",
+      "713: }",
+      "714: ",
+      "715: static int clear_subsection_map(unsigned long pfn, unsigned long nr_pages)",
+      "716: {"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F09",
+   "iface": "cpu_logical_map",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/arm64/kvm/hyp/nvhe/hyp-smp.c:20:cpu_logical_map",
+     "line": 21,
+     "receiver_arch": "arm64",
+     "receiver_file": "arch/arm64/kvm/hyp/nvhe/hyp-smp.c",
+     "slot": 0,
+     "raw_cond": "cpu >= ARRAY_SIZE(hyp_cpu_logical_map)",
+     "trigger_action": "硬断言中止(BUG_ON)",
+     "required_cond": "cpu < ARRAY_SIZE(hyp_cpu_logical_map)",
+     "polarity_status": "已定向",
+     "snippet": [
+      "16:  */",
+      "17: u64 __ro_after_init hyp_cpu_logical_map[NR_CPUS] = { [0 ... NR_CPUS-1] = INVALID_HWID };",
+      "18: ",
+      "19: u64 cpu_logical_map(unsigned int cpu)",
+      "20: {",
+      "21: \tBUG_ON(cpu >= ARRAY_SIZE(hyp_cpu_logical_map));",
+      "22: ",
+      "23: \treturn hyp_cpu_logical_map[cpu];",
+      "24: }",
+      "25: ",
+      "26: unsigned long __ro_after_init kvm_arm_hyp_percpu_base[NR_CPUS];",
+      "27: "
+     ]
+    }
+   ],
+   "other_arch_impls": [],
+   "caller_sites_total": 4,
+   "caller_sites": [
+    {
+     "file": "drivers/irqchip/irq-apple-aic.c",
+     "line": 798,
+     "func": "aic_ipi_send_fast",
+     "subsystem": "drivers",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "792: /*",
+      "793:  * IPI irqchip",
+      "794:  */",
+      "795: ",
+      "796: static void aic_ipi_send_fast(int cpu)",
+      "797: {",
+      "798: \tu64 mpidr = cpu_logical_map(cpu);",
+      "799: \tu64 my_mpidr = read_cpuid_mpidr();",
+      "800: \tu64 cluster = MPIDR_CLUSTER(mpidr);",
+      "801: \tu64 idx = MPIDR_CPU(mpidr);",
+      "802: "
+     ]
+    },
+    {
+     "file": "drivers/irqchip/irq-gic-v3.c",
+     "line": 751,
+     "func": "gic_cpu_to_affinity",
+     "subsystem": "drivers",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "745: \t\tirqd_clr_forwarded_to_vcpu(d);",
+      "746: \treturn 0;",
+      "747: }",
+      "748: ",
+      "749: static u64 gic_cpu_to_affinity(int cpu)",
+      "750: {",
+      "751: \tu64 mpidr = cpu_logical_map(cpu);",
+      "752: \tu64 aff;",
+      "753: ",
+      "754: \t/* ASR8601 needs to have its affinities shifted down... */",
+      "755: \tif (unlikely(gic_data.flags & FLAGS_WORKAROUND_ASR_ERRATUM_8601001))"
+     ]
+    },
+    {
+     "file": "drivers/irqchip/irq-gic-v3.c",
+     "line": 1061,
+     "func": "gic_populate_rdist",
+     "subsystem": "drivers",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "WARN(true, \"CPU%d: mpidr %lx has no re-distributor!\\n\",\n\t     smp_processor_id(),\n\t     (unsigned lo",
+       "kind": "包住（then）",
+       "vars": [
+        "__ret_warn_on"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "gic_iterate_rdists(__gic_populate_rdist) == 0",
+       "kind": "提前返回",
+       "vars": [],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "1055: static int gic_populate_rdist(void)",
+      "1056: {",
+      "1057: \tif (gic_iterate_rdists(__gic_populate_rdist) == 0)",
+      "1058: \t\treturn 0;",
+      "1059: ",
+      "1060: \t/* We couldn't even deal with ourselves... */",
+      "1061: \tWARN(true, \"CPU%d: mpidr %lx has no re-distributor!\\n\",",
+      "1062: \t     smp_processor_id(),",
+      "1063: \t     (unsigned long)cpu_logical_map(smp_processor_id()));",
+      "1064: \treturn -ENODEV;",
+      "1065: }"
+     ]
+    },
+    {
+     "file": "drivers/irqchip/irq-gic.c",
+     "line": 1181,
+     "func": "gic_init_bases",
+     "subsystem": "drivers",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "WARN_ON(!gic->dist_base.percpu_base ||\n\t\t\t    !gic->cpu_base.percpu_base)",
+       "kind": "提前返回",
+       "vars": [
+        "__ret_warn_on",
+        "gic"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "IS_ENABLED(CONFIG_GIC_NON_BANKED) && gic->percpu_offset",
+       "kind": "包住（then）",
+       "vars": [
+        "gic"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "1175: \t\t\t    !gic->cpu_base.percpu_base)) {",
+      "1176: \t\t\tret = -ENOMEM;",
+      "1177: \t\t\tgoto error;",
+      "1178: \t\t}",
+      "1179: ",
+      "1180: \t\tfor_each_possible_cpu(cpu) {",
+      "1181: \t\t\tu32 mpidr = cpu_logical_map(cpu);",
+      "1182: \t\t\tu32 core_id = MPIDR_AFFINITY_LEVEL(mpidr, 0);",
+      "1183: \t\t\tunsigned long offset = gic->percpu_offset * core_id;",
+      "1184: \t\t\t*per_cpu_ptr(gic->dist_base.percpu_base, cpu) =",
+      "1185: \t\t\t\tgic->raw_dist_base + offset;"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F10",
+   "iface": "ioremap",
+   "slots": [
+    0,
+    1
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/x86/mm/ioremap.c:186:__ioremap_caller",
+     "line": 200,
+     "receiver_arch": "x86",
+     "receiver_file": "arch/x86/mm/ioremap.c",
+     "slot": 0,
+     "raw_cond": "!size || last_addr < phys_addr",
+     "trigger_action": "提前返回错误",
+     "required_cond": "size && last_addr >= phys_addr",
+     "polarity_status": "已定向",
+     "snippet": [
+      "195: \tint retval;",
+      "196: \tvoid __iomem *ret_addr;",
+      "197: ",
+      "198: \t/* Don't allow wraparound or zero size */",
+      "199: \tlast_addr = phys_addr + size - 1;",
+      "200: \tif (!size || last_addr < phys_addr)",
+      "201: \t\treturn NULL;",
+      "202: ",
+      "203: \tif (!phys_addr_valid(phys_addr)) {",
+      "204: \t\tprintk(KERN_WARNING \"ioremap: invalid physical address %llx\\n\",",
+      "205: \t\t       (unsigned long long)phys_addr);",
+      "206: \t\tWARN_ON_ONCE(1);"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "arm",
+     "file": "arch/arm/mm/ioremap.c",
+     "line": 393,
+     "snippet": [
+      "393: {",
+      "394: \treturn arch_ioremap_caller(res_cookie, size, MT_DEVICE,",
+      "395: \t\t\t\t   __builtin_return_address(0));",
+      "396: }",
+      "397: EXPORT_SYMBOL(ioremap);",
+      "398: ",
+      "399: void __iomem *ioremap_cache(resource_size_t res_cookie, size_t size)",
+      "400: {",
+      "401: \treturn arch_ioremap_caller(res_cookie, size, MT_DEVICE_CACHED,",
+      "402: \t\t\t\t   __builtin_return_address(0));",
+      "403: }",
+      "404: EXPORT_SYMBOL(ioremap_cache);",
+      "405: ",
+      "406: void __iomem *ioremap_wc(resource_size_t res_cookie, size_t size)",
+      "407: {",
+      "408: \treturn arch_ioremap_caller(res_cookie, size, MT_DEVICE_WC,",
+      "409: \t\t\t\t   __builtin_return_address(0));",
+      "410: }"
+     ]
+    },
+    {
+     "arch": "powerpc",
+     "file": "arch/powerpc/mm/ioremap.c",
+     "line": 12,
+     "snippet": [
+      "12: {",
+      "13: \tpgprot_t prot = pgprot_noncached(PAGE_KERNEL);",
+      "14: \tvoid *caller = __builtin_return_address(0);",
+      "15: ",
+      "16: \treturn __ioremap_caller(addr, size, prot, caller);",
+      "17: }",
+      "18: EXPORT_SYMBOL(ioremap);",
+      "19: ",
+      "20: void __iomem *ioremap_wc(phys_addr_t addr, unsigned long size)",
+      "21: {",
+      "22: \tpgprot_t prot = pgprot_noncached_wc(PAGE_KERNEL);",
+      "23: \tvoid *caller = __builtin_return_address(0);",
+      "24: ",
+      "25: \treturn __ioremap_caller(addr, size, prot, caller);",
+      "26: }",
+      "27: EXPORT_SYMBOL(ioremap_wc);",
+      "28: ",
+      "29: void __iomem *ioremap_coherent(phys_addr_t addr, unsigned long size)"
+     ]
+    }
+   ],
+   "caller_sites_total": 15,
+   "caller_sites": [
+    {
+     "file": "drivers/acpi/acpi_lpit.c",
+     "line": 114,
+     "func": "lpit_update_residency",
+     "subsystem": "drivers",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "info->gaddr.space_id == ACPI_ADR_SPACE_SYSTEM_MEMORY",
+       "kind": "包住（then）",
+       "vars": [
+        "info"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!dev_root",
+       "kind": "提前返回",
+       "vars": [
+        "dev_root"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "108: \t\t\t\tlpit_native->counter_frequency : mul_u32_u32(tsc_khz, 1000U);",
+      "109: \tif (!info->frequency)",
+      "110: \t\tinfo->frequency = 1;",
+      "111: ",
+      "112: \tinfo->gaddr = lpit_native->residency_counter;",
+      "113: \tif (info->gaddr.space_id == ACPI_ADR_SPACE_SYSTEM_MEMORY) {",
+      "114: \t\tinfo->iomem_addr = ioremap(info->gaddr.address,",
+      "115: \t\t\t\t\t\t   info->gaddr.bit_width / 8);",
+      "116: \t\tif (!info->iomem_addr)",
+      "117: \t\t\tgoto exit;",
+      "118: "
+     ]
+    },
+    {
+     "file": "drivers/acpi/cppc_acpi.c",
+     "line": 894,
+     "func": "acpi_cppc_processor_probe",
+     "subsystem": "drivers",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "gas_t->address",
+       "kind": "包住（then）",
+       "vars": [
+        "gas_t"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "gas_t->space_id == ACPI_ADR_SPACE_SYSTEM_MEMORY",
+       "kind": "包住（then）",
+       "vars": [
+        "gas_t"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "gas_t->space_id == ACPI_ADR_SPACE_PLATFORM_COMM",
+       "kind": "包住（else）",
+       "vars": [
+        "gas_t"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "cpc_obj->type == ACPI_TYPE_BUFFER",
+       "kind": "包住（then）",
+       "vars": [
+        "cpc_obj"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "cpc_obj->type == ACPI_TYPE_INTEGER",
+       "kind": "包住（else）",
+       "vars": [
+        "cpc_obj"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "ACPI_FAILURE(status)",
+       "kind": "提前返回",
+       "vars": [
+        "status"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "888: \t\t\t\t\t\tpr_debug(\"Flexible address space capability not supported\\n\");",
+      "889: \t\t\t\t\t\tif (!cpc_supported_by_cpu())",
+      "890: \t\t\t\t\t\t\tgoto out_free;",
+      "891: \t\t\t\t\t}",
+      "892: ",
+      "893: \t\t\t\t\taccess_width = GET_BIT_WIDTH(gas_t) / 8;",
+      "894: \t\t\t\t\taddr = ioremap(gas_t->address, access_width);",
+      "895: \t\t\t\t\tif (!addr)",
+      "896: \t\t\t\t\t\tgoto out_free;",
+      "897: \t\t\t\t\tcpc_ptr->cpc_regs[i-2].sys_mem_vaddr = addr;",
+      "898: \t\t\t\t}"
+     ]
+    },
+    {
+     "file": "drivers/char/agp/intel-gtt.c",
+     "line": 188,
+     "func": "i810_setup",
+     "subsystem": "drivers",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "gtt_table == NULL",
+       "kind": "提前返回",
+       "vars": [
+        "gtt_table"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "182: \tif (gtt_table == NULL)",
+      "183: \t\treturn -ENOMEM;",
+      "184: \tintel_private.i81x_gtt_table = gtt_table;",
+      "185: ",
+      "186: \treg_addr = pci_resource_start(intel_private.pcidev, I810_MMADR_BAR);",
+      "187: ",
+      "188: \tintel_private.registers = ioremap(reg_addr, KB(64));",
+      "189: \tif (!intel_private.registers)",
+      "190: \t\treturn -ENOMEM;",
+      "191: ",
+      "192: \twritel(virt_to_phys(gtt_table) | I810_PGETBL_ENABLED,"
+     ]
+    },
+    {
+     "file": "drivers/char/agp/intel-gtt.c",
+     "line": 648,
+     "func": "intel_gtt_init",
+     "subsystem": "drivers",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "intel_private.gtt == NULL",
+       "kind": "包住（then）",
+       "vars": [
+        "intel_private"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "ret != 0",
+       "kind": "提前返回",
+       "vars": [
+        "ret"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "642: ",
+      "643: \tintel_private.gtt = NULL;",
+      "644: \tif (intel_gtt_can_wc())",
+      "645: \t\tintel_private.gtt = ioremap_wc(intel_private.gtt_phys_addr,",
+      "646: \t\t\t\t\t       gtt_map_size);",
+      "647: \tif (intel_private.gtt == NULL)",
+      "648: \t\tintel_private.gtt = ioremap(intel_private.gtt_phys_addr,",
+      "649: \t\t\t\t\t    gtt_map_size);",
+      "650: \tif (intel_private.gtt == NULL) {",
+      "651: \t\tintel_private.driver->cleanup();",
+      "652: \t\tiounmap(intel_private.registers);"
+     ]
+    },
+    {
+     "file": "drivers/char/agp/intel-gtt.c",
+     "line": 822,
+     "func": "i830_setup",
+     "subsystem": "drivers",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "816: static int i830_setup(void)",
+      "817: {",
+      "818: \tphys_addr_t reg_addr;",
+      "819: ",
+      "820: \treg_addr = pci_resource_start(intel_private.pcidev, I810_MMADR_BAR);",
+      "821: ",
+      "822: \tintel_private.registers = ioremap(reg_addr, KB(64));",
+      "823: \tif (!intel_private.registers)",
+      "824: \t\treturn -ENOMEM;",
+      "825: ",
+      "826: \tintel_private.gtt_phys_addr = reg_addr + I810_PTE_BASE;"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F11",
+   "iface": "bpf_jit_free",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/powerpc/net/bpf_jit_comp.c:478:bpf_jit_free",
+     "line": 504,
+     "receiver_arch": "powerpc",
+     "receiver_file": "arch/powerpc/net/bpf_jit_comp.c",
+     "slot": 0,
+     "raw_cond": "!bpf_prog_kallsyms_verify_off(fp)",
+     "trigger_action": "仅告警后可能继续(WARN_ON_ONCE)",
+     "required_cond": "bpf_prog_kallsyms_verify_off(fp)",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "499: \t\t\tpriv_stack_alloc_size = round_up(fp->aux->stack_depth, 16) +",
+      "500: \t\t\t\t\t\t\t2 * PRIV_STACK_GUARD_SZ;",
+      "501: \t\t\tpriv_stack_check_guard(priv_stack_ptr, priv_stack_alloc_size, fp);",
+      "502: \t\t\tfree_percpu(priv_stack_ptr);",
+      "503: \t\t}",
+      "504: \t\tWARN_ON_ONCE(!bpf_prog_kallsyms_verify_off(fp));",
+      "505: \t}",
+      "506: ",
+      "507: \tbpf_prog_unlock_free(fp);",
+      "508: }",
+      "509: ",
+      "510: bool bpf_jit_supports_exceptions(void)"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "arm64",
+     "file": "arch/arm64/net/bpf_jit_comp.c",
+     "line": 3358,
+     "snippet": [
+      "3358: {",
+      "3359: \tif (prog->jited) {",
+      "3360: \t\tstruct arm64_jit_data *jit_data = prog->aux->jit_data;",
+      "3361: \t\tstruct bpf_binary_header *hdr;",
+      "3362: \t\tvoid __percpu *priv_stack_ptr;",
+      "3363: \t\tint priv_stack_alloc_sz;",
+      "3364: ",
+      "3365: \t\t/*",
+      "3366: \t\t * If we fail the final pass of JIT (from jit_subprogs),",
+      "3367: \t\t * the program may not be finalized yet. Call finalize here",
+      "3368: \t\t * before freeing it.",
+      "3369: \t\t */",
+      "3370: \t\tif (jit_data) {",
+      "3371: \t\t\tbpf_jit_binary_pack_finalize(jit_data->ro_header, jit_data->header);",
+      "3372: \t\t\tkfree(jit_data);",
+      "3373: \t\t}",
+      "3374: \t\tprog->bpf_func = (void *)prog->bpf_func - cfi_get_offset();",
+      "3375: \t\thdr = bpf_jit_binary_pack_hdr(prog);"
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/net/bpf_jit_core.c",
+     "line": 225,
+     "snippet": [
+      "225: {",
+      "226: \tif (prog->jited) {",
+      "227: \t\tstruct rv_jit_data *jit_data = prog->aux->jit_data;",
+      "228: \t\tstruct bpf_binary_header *hdr;",
+      "229: ",
+      "230: \t\t/*",
+      "231: \t\t * If we fail the final pass of JIT (from jit_subprogs),",
+      "232: \t\t * the program may not be finalized yet. Call finalize here",
+      "233: \t\t * before freeing it.",
+      "234: \t\t */",
+      "235: \t\tif (jit_data) {",
+      "236: \t\t\tbpf_jit_binary_pack_finalize(jit_data->ro_header, jit_data->header);",
+      "237: \t\t\tkvfree(jit_data->ctx.offset);",
+      "238: \t\t\tkfree(jit_data);",
+      "239: \t\t}",
+      "240: \t\thdr = bpf_jit_binary_pack_hdr(prog);",
+      "241: \t\tbpf_jit_binary_pack_free(hdr, NULL);",
+      "242: \t\tWARN_ON_ONCE(!bpf_prog_kallsyms_verify_off(prog));"
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/net/bpf_jit_comp.c",
+     "line": 4190,
+     "snippet": [
+      "4190: {",
+      "4191: \tif (prog->jited) {",
+      "4192: \t\tstruct x64_jit_data *jit_data = prog->aux->jit_data;",
+      "4193: \t\tstruct bpf_binary_header *hdr;",
+      "4194: \t\tvoid __percpu *priv_stack_ptr;",
+      "4195: \t\tint priv_stack_alloc_sz;",
+      "4196: ",
+      "4197: \t\t/*",
+      "4198: \t\t * If we fail the final pass of JIT (from jit_subprogs),",
+      "4199: \t\t * the program may not be finalized yet. Call finalize here",
+      "4200: \t\t * before freeing it.",
+      "4201: \t\t */",
+      "4202: \t\tif (jit_data) {",
+      "4203: \t\t\tbpf_jit_binary_pack_finalize(jit_data->header,",
+      "4204: \t\t\t\t\t\t     jit_data->rw_header);",
+      "4205: \t\t\tkvfree(jit_data->addrs);",
+      "4206: \t\t\tkfree(jit_data);",
+      "4207: \t\t}"
+     ]
+    }
+   ],
+   "caller_sites_total": 2,
+   "caller_sites": [
+    {
+     "file": "kernel/bpf/core.c",
+     "line": 3088,
+     "func": "bpf_prog_free_deferred",
+     "subsystem": "kernel",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "3082: \tfor (i = 0; i < aux->real_func_cnt; i++) {",
+      "3083: \t\t/* We can just unlink the subprog poke descriptor table as",
+      "3084: \t\t * it was originally linked to the main program and is also",
+      "3085: \t\t * released along with it.",
+      "3086: \t\t */",
+      "3087: \t\taux->func[i]->aux->poke_tab = NULL;",
+      "3088: \t\tbpf_jit_free(aux->func[i]);",
+      "3089: \t}",
+      "3090: \tif (aux->real_func_cnt) {",
+      "3091: \t\tkfree(aux->func);",
+      "3092: \t\tbpf_prog_unlock_free(aux->prog);"
+     ]
+    },
+    {
+     "file": "kernel/bpf/core.c",
+     "line": 3094,
+     "func": "bpf_prog_free_deferred",
+     "subsystem": "kernel",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "aux->real_func_cnt",
+       "kind": "包住（else）",
+       "vars": [
+        "aux"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "3088: \t\tbpf_jit_free(aux->func[i]);",
+      "3089: \t}",
+      "3090: \tif (aux->real_func_cnt) {",
+      "3091: \t\tkfree(aux->func);",
+      "3092: \t\tbpf_prog_unlock_free(aux->prog);",
+      "3093: \t} else {",
+      "3094: \t\tbpf_jit_free(aux->prog);",
+      "3095: \t}",
+      "3096: }",
+      "3097: ",
+      "3098: void bpf_prog_free(struct bpf_prog *fp)"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F12",
+   "iface": "arch_phys_wc_del",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/x86/kernel/cpu/mtrr/mtrr.c:510:arch_phys_wc_del",
+     "line": 512,
+     "receiver_arch": "x86",
+     "receiver_file": "arch/x86/kernel/cpu/mtrr/mtrr.c",
+     "slot": 0,
+     "raw_cond": "handle < MTRR_TO_PHYS_WC_OFFSET",
+     "trigger_action": "仅告警后可能继续(WARN_ON)",
+     "required_cond": "handle >= MTRR_TO_PHYS_WC_OFFSET",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "507:  * mtrr_del_wc_if_needed(0) do nothing.",
+      "508:  */",
+      "509: void arch_phys_wc_del(int handle)",
+      "510: {",
+      "511: \tif (handle >= 1) {",
+      "512: \t\tWARN_ON(handle < MTRR_TO_PHYS_WC_OFFSET);",
+      "513: \t\tmtrr_del(handle - MTRR_TO_PHYS_WC_OFFSET, 0, 0);",
+      "514: \t}",
+      "515: }",
+      "516: EXPORT_SYMBOL(arch_phys_wc_del);",
+      "517: ",
+      "518: /*"
+     ]
+    }
+   ],
+   "other_arch_impls": [],
+   "caller_sites_total": 1,
+   "caller_sites": [
+    {
+     "file": "lib/devres.c",
+     "line": 319,
+     "func": "devm_arch_phys_ac_add_release",
+     "subsystem": "lib",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "313: }",
+      "314: EXPORT_SYMBOL(devm_ioport_unmap);",
+      "315: #endif /* CONFIG_HAS_IOPORT_MAP */",
+      "316: ",
+      "317: static void devm_arch_phys_ac_add_release(struct device *dev, void *res)",
+      "318: {",
+      "319: \tarch_phys_wc_del(*((int *)res));",
+      "320: }",
+      "321: ",
+      "322: /**",
+      "323:  * devm_arch_phys_wc_add - Managed arch_phys_wc_add()"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F13",
+   "iface": "arch_futex_atomic_op_inuser",
+   "slots": [
+    3
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/arm64/include/asm/futex.h:252:arch_futex_atomic_op_inuser",
+     "line": 256,
+     "receiver_arch": "arm64",
+     "receiver_file": "arch/arm64/include/asm/futex.h",
+     "slot": 3,
+     "raw_cond": "!access_ok(_uaddr, sizeof(u32))",
+     "trigger_action": "提前返回错误",
+     "required_cond": "access_ok(_uaddr, sizeof(u32))",
+     "polarity_status": "已定向",
+     "snippet": [
+      "251: arch_futex_atomic_op_inuser(int op, int oparg, int *oval, u32 __user *_uaddr)",
+      "252: {",
+      "253: \tint ret;",
+      "254: \tu32 __user *uaddr;",
+      "255: ",
+      "256: \tif (!access_ok(_uaddr, sizeof(u32)))",
+      "257: \t\treturn -EFAULT;",
+      "258: ",
+      "259: \tuaddr = __uaccess_mask_ptr(_uaddr);",
+      "260: ",
+      "261: \tswitch (op) {",
+      "262: \tcase FUTEX_OP_SET:"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "arm",
+     "file": "arch/arm/include/asm/futex.h",
+     "line": 134,
+     "snippet": [
+      "134: {",
+      "135: \tint oldval = 0, ret, tmp;",
+      "136: ",
+      "137: \tif (!access_ok(uaddr, sizeof(u32)))",
+      "138: \t\treturn -EFAULT;",
+      "139: ",
+      "140: #ifndef CONFIG_SMP",
+      "141: \tpreempt_disable();",
+      "142: #endif",
+      "143: ",
+      "144: \tswitch (op) {",
+      "145: \tcase FUTEX_OP_SET:",
+      "146: \t\t__futex_atomic_op(\"mov\t%0, %4\", ret, oldval, tmp, uaddr, oparg);",
+      "147: \t\tbreak;",
+      "148: \tcase FUTEX_OP_ADD:",
+      "149: \t\t__futex_atomic_op(\"add\t%0, %1, %4\", ret, oldval, tmp, uaddr, oparg);",
+      "150: \t\tbreak;",
+      "151: \tcase FUTEX_OP_OR:"
+     ]
+    },
+    {
+     "arch": "powerpc",
+     "file": "arch/powerpc/include/asm/futex.h",
+     "line": 33,
+     "snippet": [
+      "33: {",
+      "34: \tint oldval = 0, ret;",
+      "35: ",
+      "36: \tuaddr = masked_user_access_begin(uaddr);",
+      "37: ",
+      "38: \tswitch (op) {",
+      "39: \tcase FUTEX_OP_SET:",
+      "40: \t\t__futex_atomic_op(\"mr %1,%4\\n\", ret, oldval, uaddr, oparg);",
+      "41: \t\tbreak;",
+      "42: \tcase FUTEX_OP_ADD:",
+      "43: \t\t__futex_atomic_op(\"add %1,%0,%4\\n\", ret, oldval, uaddr, oparg);",
+      "44: \t\tbreak;",
+      "45: \tcase FUTEX_OP_OR:",
+      "46: \t\t__futex_atomic_op(\"or %1,%0,%4\\n\", ret, oldval, uaddr, oparg);",
+      "47: \t\tbreak;",
+      "48: \tcase FUTEX_OP_ANDN:",
+      "49: \t\t__futex_atomic_op(\"andc %1,%0,%4\\n\", ret, oldval, uaddr, oparg);",
+      "50: \t\tbreak;"
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/include/asm/futex.h",
+     "line": 38,
+     "snippet": [
+      "38: {",
+      "39: \tint oldval = 0, ret = 0;",
+      "40: ",
+      "41: \tif (!access_ok(uaddr, sizeof(u32)))",
+      "42: \t\treturn -EFAULT;",
+      "43: ",
+      "44: \tswitch (op) {",
+      "45: \tcase FUTEX_OP_SET:",
+      "46: \t\t__futex_atomic_op(\"amoswap.w.aqrl %[ov],%z[op],%[u]\",",
+      "47: \t\t\t\t  ret, oldval, uaddr, oparg);",
+      "48: \t\tbreak;",
+      "49: \tcase FUTEX_OP_ADD:",
+      "50: \t\t__futex_atomic_op(\"amoadd.w.aqrl %[ov],%z[op],%[u]\",",
+      "51: \t\t\t\t  ret, oldval, uaddr, oparg);",
+      "52: \t\tbreak;",
+      "53: \tcase FUTEX_OP_OR:",
+      "54: \t\t__futex_atomic_op(\"amoor.w.aqrl %[ov],%z[op],%[u]\",",
+      "55: \t\t\t\t  ret, oldval, uaddr, oparg);"
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/include/asm/futex.h",
+     "line": 50,
+     "snippet": [
+      "50: {",
+      "51: \tscoped_user_rw_access(uaddr, Efault) {",
+      "52: \t\tswitch (op) {",
+      "53: \t\tcase FUTEX_OP_SET:",
+      "54: \t\t\tunsafe_atomic_op1(\"xchgl %0, %2\", oval, uaddr, oparg, Efault);",
+      "55: \t\t\tbreak;",
+      "56: \t\tcase FUTEX_OP_ADD:",
+      "57: \t\t\tunsafe_atomic_op1(LOCK_PREFIX \"xaddl %0, %2\", oval, uaddr, oparg, Efault);",
+      "58: \t\t\tbreak;",
+      "59: \t\tcase FUTEX_OP_OR:",
+      "60: \t\t\tunsafe_atomic_op2(\"orl %4, %3\", oval, uaddr, oparg, Efault);",
+      "61: \t\t\tbreak;",
+      "62: \t\tcase FUTEX_OP_ANDN:",
+      "63: \t\t\tunsafe_atomic_op2(\"andl %4, %3\", oval, uaddr, ~oparg, Efault);",
+      "64: \t\t\tbreak;",
+      "65: \t\tcase FUTEX_OP_XOR:",
+      "66: \t\t\tunsafe_atomic_op2(\"xorl %4, %3\", oval, uaddr, oparg, Efault);",
+      "67: \t\t\tbreak;"
+     ]
+    }
+   ],
+   "caller_sites_total": 1,
+   "caller_sites": [
+    {
+     "file": "kernel/futex/waitwake.c",
+     "line": 251,
+     "func": "futex_atomic_op_inuser",
+     "subsystem": "kernel",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "245: \t\t\toparg &= 31;",
+      "246: \t\t}",
+      "247: \t\toparg = 1 << oparg;",
+      "248: \t}",
+      "249: ",
+      "250: \tpagefault_disable();",
+      "251: \tret = arch_futex_atomic_op_inuser(op, oparg, &oldval, uaddr);",
+      "252: \tpagefault_enable();",
+      "253: \tif (ret)",
+      "254: \t\treturn ret;",
+      "255: "
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F14",
+   "iface": "arch_hibernation_header_save",
+   "slots": [
+    0,
+    1
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/arm64/kernel/hibernate.c:109:arch_hibernation_header_save",
+     "line": 112,
+     "receiver_arch": "arm64",
+     "receiver_file": "arch/arm64/kernel/hibernate.c",
+     "slot": 0,
+     "raw_cond": "max_size < sizeof(*hdr)",
+     "trigger_action": "提前返回错误",
+     "required_cond": "max_size >= sizeof(*hdr)",
+     "polarity_status": "已定向",
+     "snippet": [
+      "107: ",
+      "108: int arch_hibernation_header_save(void *addr, unsigned int max_size)",
+      "109: {",
+      "110: \tstruct arch_hibernate_hdr *hdr = addr;",
+      "111: ",
+      "112: \tif (max_size < sizeof(*hdr))",
+      "113: \t\treturn -EOVERFLOW;",
+      "114: ",
+      "115: \tarch_hdr_invariants(&hdr->invariants);",
+      "116: \thdr->ttbr1_el1\t\t= __pa_symbol(swapper_pg_dir);",
+      "117: \thdr->reenter_kernel\t= _cpu_resume;",
+      "118: "
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/kernel/hibernate.c",
+     "line": 93,
+     "snippet": [
+      "93: {",
+      "94: \tstruct arch_hibernate_hdr *hdr = addr;",
+      "95: ",
+      "96: \tif (max_size < sizeof(*hdr))",
+      "97: \t\treturn -EOVERFLOW;",
+      "98: ",
+      "99: \tarch_hdr_invariants(&hdr->invariants);",
+      "100: ",
+      "101: \thdr->hartid = cpuid_to_hartid_map(sleep_cpu);",
+      "102: \thdr->saved_satp = csr_read(CSR_SATP);",
+      "103: \thdr->restore_cpu_addr = (unsigned long)__hibernate_cpu_resume;",
+      "104: ",
+      "105: \treturn 0;",
+      "106: }",
+      "107: EXPORT_SYMBOL_GPL(arch_hibernation_header_save);",
+      "108: ",
+      "109: /*",
+      "110:  * Retrieve the helper parameters from the hibernation image header."
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/power/hibernate.c",
+     "line": 96,
+     "snippet": [
+      "96: {",
+      "97: \tstruct restore_data_record *rdr = addr;",
+      "98: ",
+      "99: \tif (max_size < sizeof(struct restore_data_record))",
+      "100: \t\treturn -EOVERFLOW;",
+      "101: \trdr->magic = RESTORE_MAGIC;",
+      "102: \trdr->jump_address = (unsigned long)restore_registers;",
+      "103: \trdr->jump_address_phys = __pa_symbol(restore_registers);",
+      "104: ",
+      "105: \t/*",
+      "106: \t * The restore code fixes up CR3 and CR4 in the following sequence:",
+      "107: \t *",
+      "108: \t * [in hibernation asm]",
+      "109: \t * 1. CR3 <= temporary page tables",
+      "110: \t * 2. CR4 <= mmu_cr4_features (from the kernel that restores us)",
+      "111: \t * 3. CR3 <= rdr->cr3",
+      "112: \t * 4. CR4 <= mmu_cr4_features (from us, i.e. the image kernel)",
+      "113: \t * [in restore_processor_state()]"
+     ]
+    }
+   ],
+   "caller_sites_total": 1,
+   "caller_sites": [
+    {
+     "file": "kernel/power/power.h",
+     "line": 37,
+     "func": "init_header_complete",
+     "subsystem": "kernel",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "31: #ifdef CONFIG_ARCH_HIBERNATION_HEADER",
+      "32: /* Maximum size of architecture specific data in a hibernation header */",
+      "33: #define MAX_ARCH_HEADER_SIZE\t(sizeof(struct new_utsname) + 4)",
+      "34: ",
+      "35: static inline int init_header_complete(struct swsusp_info *info)",
+      "36: {",
+      "37: \treturn arch_hibernation_header_save(info, MAX_ARCH_HEADER_SIZE);",
+      "38: }",
+      "39: ",
+      "40: static inline const char *check_image_kernel(struct swsusp_info *info)",
+      "41: {"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F15",
+   "iface": "vmemmap_populate",
+   "slots": [
+    0,
+    1
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/arm64/mm/mmu.c:1842:vmemmap_populate",
+     "line": 1845,
+     "receiver_arch": "arm64",
+     "receiver_file": "arch/arm64/mm/mmu.c",
+     "slot": 0,
+     "raw_cond": "end - start > PAGES_PER_SECTION * sizeof(struct page)",
+     "trigger_action": "仅告警后可能继续(WARN_ON_ONCE)",
+     "required_cond": "end - start <= PAGES_PER_SECTION * sizeof(struct page)",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "1840: int __meminit vmemmap_populate(unsigned long start, unsigned long end, int node,",
+      "1841: \t\tstruct vmem_altmap *altmap)",
+      "1842: {",
+      "1843: \tWARN_ON((start < VMEMMAP_START) || (end > VMEMMAP_END));",
+      "1844: \t/* [start, end] should be within one section */",
+      "1845: \tWARN_ON_ONCE(end - start > PAGES_PER_SECTION * sizeof(struct page));",
+      "1846: ",
+      "1847: \tif (!IS_ENABLED(CONFIG_ARM64_4K_PAGES) ||",
+      "1848: \t    (end - start < PAGES_PER_SECTION * sizeof(struct page)))",
+      "1849: \t\treturn vmemmap_populate_basepages(start, end, node, altmap);",
+      "1850: \telse",
+      "1851: \t\treturn vmemmap_populate_hugepages(start, end, node, altmap);"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "powerpc",
+     "file": "arch/powerpc/mm/init_64.c",
+     "line": 278,
+     "snippet": [
+      "278: {",
+      "279: ",
+      "280: #ifdef CONFIG_PPC_BOOK3S_64",
+      "281: \tif (radix_enabled())",
+      "282: \t\treturn radix__vmemmap_populate(start, end, node, altmap);",
+      "283: #endif",
+      "284: ",
+      "285: \treturn __vmemmap_populate(start, end, node, altmap);",
+      "286: }",
+      "287: ",
+      "288: #ifdef CONFIG_MEMORY_HOTPLUG",
+      "289: static unsigned long vmemmap_list_free(unsigned long start)",
+      "290: {",
+      "291: \tstruct vmemmap_backing *vmem_back, *vmem_back_prev;",
+      "292: ",
+      "293: \tvmem_back_prev = vmem_back = vmemmap_list;",
+      "294: ",
+      "295: \t/* look for it with prev pointer recorded */"
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/mm/init.c",
+     "line": 1372,
+     "snippet": [
+      "1372: {",
+      "1373: \tWARN_ON((start < VMEMMAP_START) || (end > VMEMMAP_END));",
+      "1374: ",
+      "1375: \t/*",
+      "1376: \t * Note that SPARSEMEM_VMEMMAP is only selected for rv64 and that we",
+      "1377: \t * can't use hugepage mappings for 2-level page table because in case of",
+      "1378: \t * memory hotplug, we are not able to update all the page tables with",
+      "1379: \t * the new PMDs.",
+      "1380: \t */",
+      "1381: \treturn vmemmap_populate_hugepages(start, end, node, altmap);",
+      "1382: }",
+      "1383: #endif",
+      "1384: ",
+      "1385: #if defined(CONFIG_MMU) && defined(CONFIG_64BIT)",
+      "1386: /*",
+      "1387:  * Pre-allocates page-table pages for a specific area in the kernel",
+      "1388:  * page-table. Only the level which needs to be synchronized between",
+      "1389:  * all page-tables is allocated because the synchronization can be"
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/mm/init_64.c",
+     "line": 1527,
+     "snippet": [
+      "1527: {",
+      "1528: \tint err;",
+      "1529: ",
+      "1530: \tVM_BUG_ON(!PAGE_ALIGNED(start));",
+      "1531: \tVM_BUG_ON(!PAGE_ALIGNED(end));",
+      "1532: ",
+      "1533: \tif (end - start < PAGES_PER_SECTION * sizeof(struct page))",
+      "1534: \t\terr = vmemmap_populate_basepages(start, end, node, NULL);",
+      "1535: \telse if (boot_cpu_has(X86_FEATURE_PSE))",
+      "1536: \t\terr = vmemmap_populate_hugepages(start, end, node, altmap);",
+      "1537: \telse if (altmap) {",
+      "1538: \t\tpr_err_once(\"%s: no cpu support for altmap allocations\\n\",",
+      "1539: \t\t\t\t__func__);",
+      "1540: \t\terr = -ENOMEM;",
+      "1541: \t} else",
+      "1542: \t\terr = vmemmap_populate_basepages(start, end, node, NULL);",
+      "1543: \tif (!err)",
+      "1544: \t\tsync_global_pgds(start, end - 1);"
+     ]
+    }
+   ],
+   "caller_sites_total": 1,
+   "caller_sites": [
+    {
+     "file": "mm/sparse-vmemmap.c",
+     "line": 564,
+     "func": "__populate_section_memmap",
+     "subsystem": "mm",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "vmemmap_can_optimize(altmap, pgmap)",
+       "kind": "包住（else）",
+       "vars": [
+        "altmap",
+        "pgmap"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "WARN_ON_ONCE(!IS_ALIGNED(pfn, PAGES_PER_SUBSECTION) ||\n\t\t!IS_ALIGNED(nr_pages, PAGES_PER_SUBSECTION)",
+       "kind": "提前返回",
+       "vars": [
+        "__ret_warn_on",
+        "nr_pages",
+        "pfn"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "558: \t\t!IS_ALIGNED(nr_pages, PAGES_PER_SUBSECTION)))",
+      "559: \t\treturn NULL;",
+      "560: ",
+      "561: \tif (vmemmap_can_optimize(altmap, pgmap))",
+      "562: \t\tr = vmemmap_populate_compound_pages(pfn, start, end, nid, pgmap);",
+      "563: \telse",
+      "564: \t\tr = vmemmap_populate(start, end, nid, altmap);",
+      "565: ",
+      "566: \tif (r < 0)",
+      "567: \t\treturn NULL;",
+      "568: "
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F16",
+   "iface": "arch_cpuhp_cleanup_dead_cpu",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "kernel/cpu.c:1246:clear_tasks_mm_cpumask",
+     "line": 1256,
+     "receiver_arch": "arm",
+     "receiver_file": "arch/arm/kernel/smp.c",
+     "slot": 0,
+     "raw_cond": "cpu_online(cpu)",
+     "trigger_action": "仅告警后可能继续(WARN_ON)",
+     "required_cond": "!cpu_online(cpu)",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "1251: \t * offline, so its not like new tasks will ever get this cpu set in",
+      "1252: \t * their mm mask. -- Peter Zijlstra",
+      "1253: \t * Thus, we may use rcu_read_lock() here, instead of grabbing",
+      "1254: \t * full-fledged tasklist_lock.",
+      "1255: \t */",
+      "1256: \tWARN_ON(cpu_online(cpu));",
+      "1257: \trcu_read_lock();",
+      "1258: \tfor_each_process(p) {",
+      "1259: \t\tstruct task_struct *t;",
+      "1260: ",
+      "1261: \t\t/*",
+      "1262: \t\t * Main thread might exit, but other threads may still have"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "arm",
+     "file": "arch/arm/kernel/smp.c",
+     "line": 295,
+     "snippet": [
+      "295: {",
+      "296: \tpr_debug(\"CPU%u: shutdown\\n\", cpu);",
+      "297: ",
+      "298: \tclear_tasks_mm_cpumask(cpu);",
+      "299: \t/*",
+      "300: \t * platform_cpu_kill() is generally expected to do the powering off",
+      "301: \t * and/or cutting of clocks to the dying CPU.  Optionally, this may",
+      "302: \t * be done by the CPU which is dying in preference to supporting",
+      "303: \t * this call, but that means there is _no_ synchronisation between",
+      "304: \t * the requesting CPU and the dying CPU actually losing power.",
+      "305: \t */",
+      "306: \tif (!platform_cpu_kill(cpu))",
+      "307: \t\tpr_err(\"CPU%u: unable to kill\\n\", cpu);",
+      "308: }",
+      "309: ",
+      "310: /*",
+      "311:  * Called from the idle thread for the CPU which has been shutdown.",
+      "312:  *"
+     ]
+    },
+    {
+     "arch": "arm64",
+     "file": "arch/arm64/kernel/smp.c",
+     "line": 348,
+     "snippet": [
+      "348: {",
+      "349: \tint err;",
+      "350: ",
+      "351: \tpr_debug(\"CPU%u: shutdown\\n\", cpu);",
+      "352: ",
+      "353: \t/*",
+      "354: \t * Now that the dying CPU is beyond the point of no return w.r.t.",
+      "355: \t * in-kernel synchronisation, try to get the firmware to help us to",
+      "356: \t * verify that it has really left the kernel before we consider",
+      "357: \t * clobbering anything it might still be using.",
+      "358: \t */",
+      "359: \terr = op_cpu_kill(cpu);",
+      "360: \tif (err)",
+      "361: \t\tpr_warn(\"CPU%d may not have shut down cleanly: %d\\n\", cpu, err);",
+      "362: }",
+      "363: ",
+      "364: /*",
+      "365:  * Called from the idle thread for the CPU which has been shutdown."
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/kernel/cpu-hotplug.c",
+     "line": 51,
+     "snippet": [
+      "51: {",
+      "52: \tint ret = 0;",
+      "53: ",
+      "54: \tpr_notice(\"CPU%u: off\\n\", cpu);",
+      "55: ",
+      "56: \tclear_tasks_mm_cpumask(cpu);",
+      "57: \t/* Verify from the firmware if the cpu is really stopped*/",
+      "58: \tif (cpu_ops->cpu_is_stopped)",
+      "59: \t\tret = cpu_ops->cpu_is_stopped(cpu);",
+      "60: \tif (!ret)",
+      "61: \t\tpr_warn(\"CPU%u may not have stopped\\n\", cpu);",
+      "62: }",
+      "63: ",
+      "64: /*",
+      "65:  * Called from the idle thread for the CPU which has been shutdown.",
+      "66:  */",
+      "67: void __noreturn arch_cpu_idle_dead(void)",
+      "68: {"
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/kernel/smpboot.c",
+     "line": 1133,
+     "snippet": [
+      "1133: {",
+      "1134: \tif (smp_ops.cleanup_dead_cpu)",
+      "1135: \t\tsmp_ops.cleanup_dead_cpu(cpu);",
+      "1136: ",
+      "1137: \tif (system_state == SYSTEM_RUNNING)",
+      "1138: \t\tpr_info(\"CPU %u is now offline\\n\", cpu);",
+      "1139: }",
+      "1140: ",
+      "1141: void arch_cpuhp_sync_state_poll(void)",
+      "1142: {",
+      "1143: \tif (smp_ops.poll_sync_state)",
+      "1144: \t\tsmp_ops.poll_sync_state();",
+      "1145: }",
+      "1146: ",
+      "1147: /**",
+      "1148:  * arch_disable_smp_support() - Disables SMP support for x86 at boottime",
+      "1149:  */",
+      "1150: void __init arch_disable_smp_support(void)"
+     ]
+    }
+   ],
+   "caller_sites_total": 1,
+   "caller_sites": [
+    {
+     "file": "kernel/cpu.c",
+     "line": 373,
+     "func": "cpuhp_bp_sync_dead",
+     "subsystem": "kernel",
+     "builds": [
+      "arm",
+      "riscv"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "cpuhp_wait_for_sync_state(cpu, SYNC_STATE_DEAD, SYNC_STATE_DEAD)",
+       "kind": "包住（then）",
+       "vars": [
+        "cpu"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "367: \t\tif (sync == SYNC_STATE_DEAD)",
+      "368: \t\t\tbreak;",
+      "369: \t} while (!atomic_try_cmpxchg(st, &sync, SYNC_STATE_SHOULD_DIE));",
+      "370: ",
+      "371: \tif (cpuhp_wait_for_sync_state(cpu, SYNC_STATE_DEAD, SYNC_STATE_DEAD)) {",
+      "372: \t\t/* CPU reached dead state. Invoke the cleanup function */",
+      "373: \t\tarch_cpuhp_cleanup_dead_cpu(cpu);",
+      "374: \t\treturn;",
+      "375: \t}",
+      "376: ",
+      "377: \t/* No further action possible. Emit message and give up. */"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F17",
+   "iface": "switch_mm_irqs_off",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/powerpc/mm/nohash/mmu_context.c:221:switch_mmu_context",
+     "line": 233,
+     "receiver_arch": "powerpc",
+     "receiver_file": "arch/powerpc/mm/mmu_context.c",
+     "slot": 0,
+     "raw_cond": "prev->context.active < 1",
+     "trigger_action": "仅告警后可能继续(WARN_ON)",
+     "required_cond": "prev->context.active >= 1",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "228: ",
+      "229: \tif (IS_ENABLED(CONFIG_SMP)) {",
+      "230: \t\t/* Mark us active and the previous one not anymore */",
+      "231: \t\tnext->context.active++;",
+      "232: \t\tif (prev) {",
+      "233: \t\t\tWARN_ON(prev->context.active < 1);",
+      "234: \t\t\tprev->context.active--;",
+      "235: \t\t}",
+      "236: \t}",
+      "237: ",
+      "238:  again:",
+      "239: "
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "x86",
+     "file": "arch/x86/mm/tlb.c",
+     "line": 785,
+     "snippet": [
+      "785: {",
+      "786: \tstruct mm_struct *prev = this_cpu_read(cpu_tlbstate.loaded_mm);",
+      "787: \tu16 prev_asid = this_cpu_read(cpu_tlbstate.loaded_mm_asid);",
+      "788: \tbool was_lazy = this_cpu_read(cpu_tlbstate_shared.is_lazy);",
+      "789: \tunsigned cpu = smp_processor_id();",
+      "790: \tunsigned long new_lam;",
+      "791: \tstruct new_asid ns;",
+      "792: \tu64 next_tlb_gen;",
+      "793: ",
+      "794: ",
+      "795: \t/* We don't want flush_tlb_func() to run concurrently with us. */",
+      "796: \tif (IS_ENABLED(CONFIG_PROVE_LOCKING))",
+      "797: \t\tWARN_ON_ONCE(!irqs_disabled());",
+      "798: ",
+      "799: \t/*",
+      "800: \t * Verify that CR3 is what we think it is.  This will catch",
+      "801: \t * hypothetical buggy code that directly switches to swapper_pg_dir",
+      "802: \t * without going through leave_mm() / switch_mm_irqs_off() or that"
+     ]
+    }
+   ],
+   "caller_sites_total": 3,
+   "caller_sites": [
+    {
+     "file": "kernel/kthread.c",
+     "line": 1637,
+     "func": "kthread_use_mm",
+     "subsystem": "kernel",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "1631: \t/* Hold off tlb flush IPIs while switching mm's */",
+      "1632: \tlocal_irq_disable();",
+      "1633: \tactive_mm = tsk->active_mm;",
+      "1634: \ttsk->active_mm = mm;",
+      "1635: \ttsk->mm = mm;",
+      "1636: \tmembarrier_update_current_mm(mm);",
+      "1637: \tswitch_mm_irqs_off(active_mm, mm, tsk);",
+      "1638: \tlocal_irq_enable();",
+      "1639: \ttask_unlock(tsk);",
+      "1640: #ifdef finish_arch_post_lock_switch",
+      "1641: \tfinish_arch_post_lock_switch();"
+     ]
+    },
+    {
+     "file": "kernel/sched/core.c",
+     "line": 5505,
+     "func": "context_switch",
+     "subsystem": "kernel",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "!next->mm",
+       "kind": "包住（else）",
+       "vars": [
+        "next"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "5499: \t\t * rq->curr / membarrier_switch_mm() and returning to userspace.",
+      "5500: \t\t *",
+      "5501: \t\t * The below provides this either through switch_mm(), or in",
+      "5502: \t\t * case 'prev->active_mm == next->mm' through",
+      "5503: \t\t * finish_task_switch()'s mmdrop().",
+      "5504: \t\t */",
+      "5505: \t\tswitch_mm_irqs_off(prev->active_mm, next->mm, next);",
+      "5506: \t\tlru_gen_use_mm(next->mm);",
+      "5507: ",
+      "5508: \t\tif (!prev->mm) {\t\t\t// from kernel",
+      "5509: \t\t\t/* will mmdrop_lazy_tlb() in finish_task_switch(). */"
+     ]
+    },
+    {
+     "file": "kernel/sched/core.c",
+     "line": 8452,
+     "func": "sched_force_init_mm",
+     "subsystem": "kernel",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "mm != &init_mm",
+       "kind": "包住（then）",
+       "vars": [
+        "init_mm",
+        "mm"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "8446: \tstruct mm_struct *mm = current->active_mm;",
+      "8447: ",
+      "8448: \tif (mm != &init_mm) {",
+      "8449: \t\tmmgrab_lazy_tlb(&init_mm);",
+      "8450: \t\tlocal_irq_disable();",
+      "8451: \t\tcurrent->active_mm = &init_mm;",
+      "8452: \t\tswitch_mm_irqs_off(mm, &init_mm, current);",
+      "8453: \t\tlocal_irq_enable();",
+      "8454: \t\tfinish_arch_post_lock_switch();",
+      "8455: \t\tmmdrop_lazy_tlb(mm);",
+      "8456: \t}"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F18",
+   "iface": "vmemmap_populate",
+   "slots": [
+    0,
+    1
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/arm64/mm/mmu.c:1842:vmemmap_populate",
+     "line": 1843,
+     "receiver_arch": "arm64",
+     "receiver_file": "arch/arm64/mm/mmu.c",
+     "slot": 0,
+     "raw_cond": "(start < VMEMMAP_START) || (end > VMEMMAP_END)",
+     "trigger_action": "仅告警后可能继续(WARN_ON)",
+     "required_cond": "start >= VMEMMAP_START && end <= VMEMMAP_END",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "1838: #endif",
+      "1839: ",
+      "1840: int __meminit vmemmap_populate(unsigned long start, unsigned long end, int node,",
+      "1841: \t\tstruct vmem_altmap *altmap)",
+      "1842: {",
+      "1843: \tWARN_ON((start < VMEMMAP_START) || (end > VMEMMAP_END));",
+      "1844: \t/* [start, end] should be within one section */",
+      "1845: \tWARN_ON_ONCE(end - start > PAGES_PER_SECTION * sizeof(struct page));",
+      "1846: ",
+      "1847: \tif (!IS_ENABLED(CONFIG_ARM64_4K_PAGES) ||",
+      "1848: \t    (end - start < PAGES_PER_SECTION * sizeof(struct page)))",
+      "1849: \t\treturn vmemmap_populate_basepages(start, end, node, altmap);"
+     ]
+    },
+    {
+     "origin": "arch/riscv/mm/init.c:1372:vmemmap_populate",
+     "line": 1373,
+     "receiver_arch": "riscv",
+     "receiver_file": "arch/riscv/mm/init.c",
+     "slot": 0,
+     "raw_cond": "(start < VMEMMAP_START) || (end > VMEMMAP_END)",
+     "trigger_action": "仅告警后可能继续(WARN_ON)",
+     "required_cond": "start >= VMEMMAP_START && end <= VMEMMAP_END",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "1368: ",
+      "1369: #ifdef CONFIG_SPARSEMEM_VMEMMAP",
+      "1370: int __meminit vmemmap_populate(unsigned long start, unsigned long end, int node,",
+      "1371: \t\t\t       struct vmem_altmap *altmap)",
+      "1372: {",
+      "1373: \tWARN_ON((start < VMEMMAP_START) || (end > VMEMMAP_END));",
+      "1374: ",
+      "1375: \t/*",
+      "1376: \t * Note that SPARSEMEM_VMEMMAP is only selected for rv64 and that we",
+      "1377: \t * can't use hugepage mappings for 2-level page table because in case of",
+      "1378: \t * memory hotplug, we are not able to update all the page tables with",
+      "1379: \t * the new PMDs."
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "arm64",
+     "file": "arch/arm64/mm/mmu.c",
+     "line": 1842,
+     "snippet": [
+      "1842: {",
+      "1843: \tWARN_ON((start < VMEMMAP_START) || (end > VMEMMAP_END));",
+      "1844: \t/* [start, end] should be within one section */",
+      "1845: \tWARN_ON_ONCE(end - start > PAGES_PER_SECTION * sizeof(struct page));",
+      "1846: ",
+      "1847: \tif (!IS_ENABLED(CONFIG_ARM64_4K_PAGES) ||",
+      "1848: \t    (end - start < PAGES_PER_SECTION * sizeof(struct page)))",
+      "1849: \t\treturn vmemmap_populate_basepages(start, end, node, altmap);",
+      "1850: \telse",
+      "1851: \t\treturn vmemmap_populate_hugepages(start, end, node, altmap);",
+      "1852: }",
+      "1853: ",
+      "1854: #ifdef CONFIG_MEMORY_HOTPLUG",
+      "1855: void vmemmap_free(unsigned long start, unsigned long end,",
+      "1856: \t\tstruct vmem_altmap *altmap)",
+      "1857: {",
+      "1858: \tWARN_ON((start < VMEMMAP_START) || (end > VMEMMAP_END));",
+      "1859: "
+     ]
+    },
+    {
+     "arch": "powerpc",
+     "file": "arch/powerpc/mm/init_64.c",
+     "line": 278,
+     "snippet": [
+      "278: {",
+      "279: ",
+      "280: #ifdef CONFIG_PPC_BOOK3S_64",
+      "281: \tif (radix_enabled())",
+      "282: \t\treturn radix__vmemmap_populate(start, end, node, altmap);",
+      "283: #endif",
+      "284: ",
+      "285: \treturn __vmemmap_populate(start, end, node, altmap);",
+      "286: }",
+      "287: ",
+      "288: #ifdef CONFIG_MEMORY_HOTPLUG",
+      "289: static unsigned long vmemmap_list_free(unsigned long start)",
+      "290: {",
+      "291: \tstruct vmemmap_backing *vmem_back, *vmem_back_prev;",
+      "292: ",
+      "293: \tvmem_back_prev = vmem_back = vmemmap_list;",
+      "294: ",
+      "295: \t/* look for it with prev pointer recorded */"
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/mm/init.c",
+     "line": 1372,
+     "snippet": [
+      "1372: {",
+      "1373: \tWARN_ON((start < VMEMMAP_START) || (end > VMEMMAP_END));",
+      "1374: ",
+      "1375: \t/*",
+      "1376: \t * Note that SPARSEMEM_VMEMMAP is only selected for rv64 and that we",
+      "1377: \t * can't use hugepage mappings for 2-level page table because in case of",
+      "1378: \t * memory hotplug, we are not able to update all the page tables with",
+      "1379: \t * the new PMDs.",
+      "1380: \t */",
+      "1381: \treturn vmemmap_populate_hugepages(start, end, node, altmap);",
+      "1382: }",
+      "1383: #endif",
+      "1384: ",
+      "1385: #if defined(CONFIG_MMU) && defined(CONFIG_64BIT)",
+      "1386: /*",
+      "1387:  * Pre-allocates page-table pages for a specific area in the kernel",
+      "1388:  * page-table. Only the level which needs to be synchronized between",
+      "1389:  * all page-tables is allocated because the synchronization can be"
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/mm/init_64.c",
+     "line": 1527,
+     "snippet": [
+      "1527: {",
+      "1528: \tint err;",
+      "1529: ",
+      "1530: \tVM_BUG_ON(!PAGE_ALIGNED(start));",
+      "1531: \tVM_BUG_ON(!PAGE_ALIGNED(end));",
+      "1532: ",
+      "1533: \tif (end - start < PAGES_PER_SECTION * sizeof(struct page))",
+      "1534: \t\terr = vmemmap_populate_basepages(start, end, node, NULL);",
+      "1535: \telse if (boot_cpu_has(X86_FEATURE_PSE))",
+      "1536: \t\terr = vmemmap_populate_hugepages(start, end, node, altmap);",
+      "1537: \telse if (altmap) {",
+      "1538: \t\tpr_err_once(\"%s: no cpu support for altmap allocations\\n\",",
+      "1539: \t\t\t\t__func__);",
+      "1540: \t\terr = -ENOMEM;",
+      "1541: \t} else",
+      "1542: \t\terr = vmemmap_populate_basepages(start, end, node, NULL);",
+      "1543: \tif (!err)",
+      "1544: \t\tsync_global_pgds(start, end - 1);"
+     ]
+    }
+   ],
+   "caller_sites_total": 1,
+   "caller_sites": [
+    {
+     "file": "mm/sparse-vmemmap.c",
+     "line": 564,
+     "func": "__populate_section_memmap",
+     "subsystem": "mm",
+     "builds": [
+      "arm64",
+      "riscv"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "vmemmap_can_optimize(altmap, pgmap)",
+       "kind": "包住（else）",
+       "vars": [
+        "altmap",
+        "pgmap"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "WARN_ON_ONCE(!IS_ALIGNED(pfn, PAGES_PER_SUBSECTION) ||\n\t\t!IS_ALIGNED(nr_pages, PAGES_PER_SUBSECTION)",
+       "kind": "提前返回",
+       "vars": [
+        "__ret_warn_on",
+        "nr_pages",
+        "pfn"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "558: \t\t!IS_ALIGNED(nr_pages, PAGES_PER_SUBSECTION)))",
+      "559: \t\treturn NULL;",
+      "560: ",
+      "561: \tif (vmemmap_can_optimize(altmap, pgmap))",
+      "562: \t\tr = vmemmap_populate_compound_pages(pfn, start, end, nid, pgmap);",
+      "563: \telse",
+      "564: \t\tr = vmemmap_populate(start, end, nid, altmap);",
+      "565: ",
+      "566: \tif (r < 0)",
+      "567: \t\treturn NULL;",
+      "568: "
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F19",
+   "iface": "destroy_context",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/powerpc/mm/nohash/mmu_context.c:319:destroy_context",
+     "line": 326,
+     "receiver_arch": "powerpc",
+     "receiver_file": "arch/powerpc/mm/nohash/mmu_context.c",
+     "slot": 0,
+     "raw_cond": "mm->context.active != 0",
+     "trigger_action": "仅告警后可能继续(WARN_ON)",
+     "required_cond": "mm->context.active == 0",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "321: \tunsigned int id;",
+      "322: ",
+      "323: \tif (mm->context.id == MMU_NO_CONTEXT)",
+      "324: \t\treturn;",
+      "325: ",
+      "326: \tWARN_ON(mm->context.active != 0);",
+      "327: ",
+      "328: \traw_spin_lock_irqsave(&context_lock, flags);",
+      "329: \tid = mm->context.id;",
+      "330: \tif (id != MMU_NO_CONTEXT) {",
+      "331: \t\t__clear_bit(id, context_map);",
+      "332: \t\tmm->context.id = MMU_NO_CONTEXT;"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "x86",
+     "file": "arch/x86/include/asm/mmu_context.h",
+     "line": 173,
+     "snippet": [
+      "173: {",
+      "174: \tdestroy_context_ldt(mm);",
+      "175: \tmm_free_global_asid(mm);",
+      "176: }",
+      "177: ",
+      "178: extern void switch_mm(struct mm_struct *prev, struct mm_struct *next,",
+      "179: \t\t      struct task_struct *tsk);",
+      "180: ",
+      "181: extern void switch_mm_irqs_off(struct mm_struct *prev, struct mm_struct *next,",
+      "182: \t\t\t       struct task_struct *tsk);",
+      "183: #define switch_mm_irqs_off switch_mm_irqs_off",
+      "184: ",
+      "185: #define activate_mm(prev, next)\t\t\t\\",
+      "186: do {\t\t\t\t\t\t\\",
+      "187: \tparavirt_enter_mmap(next);\t\t\\",
+      "188: \tswitch_mm_irqs_off((prev), (next), NULL);\t\\",
+      "189: } while (0);",
+      "190: "
+     ]
+    }
+   ],
+   "caller_sites_total": 2,
+   "caller_sites": [
+    {
+     "file": "kernel/fork.c",
+     "line": 736,
+     "func": "__mmdrop",
+     "subsystem": "kernel",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "730: \tcleanup_lazy_tlbs(mm);",
+      "731: ",
+      "732: \tWARN_ON_ONCE(mm == current->active_mm);",
+      "733: \tmm_destroy_sched(mm);",
+      "734: \tmm_free_pgd(mm);",
+      "735: \tmm_free_id(mm);",
+      "736: \tdestroy_context(mm);",
+      "737: \tmmu_notifier_subscriptions_destroy(mm);",
+      "738: \tcheck_mm(mm);",
+      "739: \tmm_pasid_drop(mm);",
+      "740: \tmm_destroy_cid(mm);"
+     ]
+    },
+    {
+     "file": "kernel/fork.c",
+     "line": 1159,
+     "func": "mm_init",
+     "subsystem": "kernel",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "mm_alloc_pgd(mm)",
+       "kind": "提前返回",
+       "vars": [
+        "mm"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "mm_alloc_id(mm)",
+       "kind": "提前返回",
+       "vars": [
+        "mm"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "init_new_context(p, mm)",
+       "kind": "提前返回",
+       "vars": [
+        "mm",
+        "p"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "mm_alloc_cid(mm, p)",
+       "kind": "提前返回",
+       "vars": [
+        "_old",
+        "_res",
+        "mm",
+        "p"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "mm_alloc_sched(mm)",
+       "kind": "提前返回",
+       "vars": [
+        "_old",
+        "_res",
+        "mm"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "percpu_counter_init_many(mm->rss_stat, 0, GFP_KERNEL_ACCOUNT,\n\t\t\t\t     NR_MM_COUNTERS)",
+       "kind": "提前返回",
+       "vars": [
+        "__key",
+        "mm"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "1153: ",
+      "1154: fail_pcpu:",
+      "1155: \tmm_destroy_sched(mm);",
+      "1156: fail_sched:",
+      "1157: \tmm_destroy_cid(mm);",
+      "1158: fail_cid:",
+      "1159: \tdestroy_context(mm);",
+      "1160: fail_nocontext:",
+      "1161: \tmm_free_id(mm);",
+      "1162: fail_noid:",
+      "1163: \tmm_free_pgd(mm);"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F20",
+   "iface": "efi_create_mapping",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/arm64/mm/mmu.c:1030:create_pgd_mapping",
+     "line": 1033,
+     "receiver_arch": "arm64",
+     "receiver_file": "arch/arm64/kernel/efi.c",
+     "slot": 0,
+     "raw_cond": "mm == &init_mm",
+     "trigger_action": "硬断言中止(BUG_ON)",
+     "required_cond": "mm != &init_mm",
+     "polarity_status": "已定向",
+     "snippet": [
+      "1028: \t\t\t       unsigned long virt, phys_addr_t size,",
+      "1029: \t\t\t       pgprot_t prot, bool page_mappings_only)",
+      "1030: {",
+      "1031: \tint flags = 0;",
+      "1032: ",
+      "1033: \tBUG_ON(mm == &init_mm);",
+      "1034: ",
+      "1035: \tif (page_mappings_only)",
+      "1036: \t\tflags = NO_BLOCK_MAPPINGS | NO_CONT_MAPPINGS;",
+      "1037: ",
+      "1038: \tearly_create_pgd_mapping(mm->pgd, phys, virt, size, prot,",
+      "1039: \t\t\t\t pgd_pgtable_alloc_special_mm, flags);"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "arm",
+     "file": "arch/arm/kernel/efi.c",
+     "line": 50,
+     "snippet": [
+      "50: {",
+      "51: \tstruct map_desc desc = {",
+      "52: \t\t.virtual\t= md->virt_addr,",
+      "53: \t\t.pfn\t\t= __phys_to_pfn(md->phys_addr),",
+      "54: \t\t.length\t\t= md->num_pages * EFI_PAGE_SIZE,",
+      "55: \t};",
+      "56: ",
+      "57: \t/*",
+      "58: \t * Order is important here: memory regions may have all of the",
+      "59: \t * bits below set (and usually do), so we check them in order of",
+      "60: \t * preference.",
+      "61: \t */",
+      "62: \tif (md->attribute & EFI_MEMORY_WB)",
+      "63: \t\tdesc.type = MT_MEMORY_RWX;",
+      "64: \telse if (md->attribute & EFI_MEMORY_WT)",
+      "65: \t\tdesc.type = MT_MEMORY_RWX_NONCACHED;",
+      "66: \telse if (md->attribute & EFI_MEMORY_WC)",
+      "67: \t\tdesc.type = MT_DEVICE_WC;"
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/kernel/efi.c",
+     "line": 47,
+     "snippet": [
+      "47: {",
+      "48: \tpgprot_t prot = __pgprot(pgprot_val(efimem_to_pgprot_map(md)) &",
+      "49: \t\t\t\t~(_PAGE_GLOBAL));",
+      "50: \tint i;",
+      "51: ",
+      "52: \t/* RISC-V maps one page at a time */",
+      "53: \tfor (i = 0; i < md->num_pages; i++)",
+      "54: \t\tcreate_pgd_mapping(mm->pgd, md->virt_addr + i * PAGE_SIZE,",
+      "55: \t\t\t\t   md->phys_addr + i * PAGE_SIZE,",
+      "56: \t\t\t\t   PAGE_SIZE, prot);",
+      "57: \treturn 0;",
+      "58: }",
+      "59: ",
+      "60: static int __init set_permissions(pte_t *ptep, unsigned long addr, void *data)",
+      "61: {",
+      "62: \tefi_memory_desc_t *md = data;",
+      "63: \tpte_t pte = ptep_get(ptep);",
+      "64: \tunsigned long val;"
+     ]
+    }
+   ],
+   "caller_sites_total": 1,
+   "caller_sites": [
+    {
+     "file": "drivers/firmware/efi/arm-runtime.c",
+     "line": 69,
+     "func": "efi_virtmap_init",
+     "subsystem": "drivers",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "!(md->attribute & EFI_MEMORY_RUNTIME)",
+       "kind": "提前返回",
+       "vars": [
+        "md"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "md->virt_addr == U64_MAX",
+       "kind": "提前返回",
+       "vars": [
+        "md"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "63: ",
+      "64: \t\tif (!(md->attribute & EFI_MEMORY_RUNTIME))",
+      "65: \t\t\tcontinue;",
+      "66: \t\tif (md->virt_addr == U64_MAX)",
+      "67: \t\t\treturn false;",
+      "68: ",
+      "69: \t\tret = efi_create_mapping(&efi_mm, md);",
+      "70: \t\tif (ret) {",
+      "71: \t\t\tpr_warn(\"  EFI remap %pa: failed to create mapping (%d)\\n\",",
+      "72: \t\t\t\t&phys, ret);",
+      "73: \t\t\treturn false;"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F21",
+   "iface": "module_finalize",
+   "slots": [
+    2
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/x86/kernel/alternative.c:191:its_fini_mod",
+     "line": 195,
+     "receiver_arch": "x86",
+     "receiver_file": "arch/x86/kernel/module.c",
+     "slot": 2,
+     "raw_cond": "its_mod != mod",
+     "trigger_action": "仅告警后可能继续(WARN_ON_ONCE)",
+     "required_cond": "its_mod == mod",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "190: void its_fini_mod(struct module *mod)",
+      "191: {",
+      "192: \tif (!cpu_feature_enabled(X86_FEATURE_INDIRECT_THUNK_ITS))",
+      "193: \t\treturn;",
+      "194: ",
+      "195: \tWARN_ON_ONCE(its_mod != mod);",
+      "196: ",
+      "197: \tits_mod = NULL;",
+      "198: \tits_page = NULL;",
+      "199: \tmutex_unlock(&text_mutex);",
+      "200: ",
+      "201: \tif (IS_ENABLED(CONFIG_STRICT_MODULE_RWX))"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "arm",
+     "file": "arch/arm/kernel/module.c",
+     "line": 416,
+     "snippet": [
+      "416: {",
+      "417: \tconst Elf_Shdr *s = NULL;",
+      "418: #ifdef CONFIG_ARM_UNWIND",
+      "419: \tconst char *secstrs = (void *)hdr + sechdrs[hdr->e_shstrndx].sh_offset;",
+      "420: \tconst Elf_Shdr *sechdrs_end = sechdrs + hdr->e_shnum;",
+      "421: \tstruct list_head *unwind_list = &mod->arch.unwind_list;",
+      "422: ",
+      "423: \tINIT_LIST_HEAD(unwind_list);",
+      "424: \tmod->arch.init_table = NULL;",
+      "425: ",
+      "426: \tfor (s = sechdrs; s < sechdrs_end; s++) {",
+      "427: \t\tconst char *secname = secstrs + s->sh_name;",
+      "428: \t\tconst char *txtname;",
+      "429: \t\tconst Elf_Shdr *txt_sec;",
+      "430: ",
+      "431: \t\tif (!(s->sh_flags & SHF_ALLOC) ||",
+      "432: \t\t    s->sh_type != ELF_SECTION_UNWIND)",
+      "433: \t\t\tcontinue;"
+     ]
+    },
+    {
+     "arch": "arm64",
+     "file": "arch/arm64/kernel/module.c",
+     "line": 487,
+     "snippet": [
+      "487: {",
+      "488: \tconst Elf_Shdr *s;",
+      "489: \tint ret;",
+      "490: ",
+      "491: \ts = find_section(hdr, sechdrs, \".altinstructions\");",
+      "492: \tif (s) {",
+      "493: \t\tret = apply_alternatives_module((void *)s->sh_addr, s->sh_size);",
+      "494: \t\tif (ret < 0) {",
+      "495: \t\t\tpr_err(\"module %s: error occurred when applying alternatives\\n\", me->name);",
+      "496: \t\t\treturn ret;",
+      "497: \t\t}",
+      "498: \t}",
+      "499: ",
+      "500: \tif (scs_is_dynamic()) {",
+      "501: \t\ts = find_section(hdr, sechdrs, \".init.eh_frame\");",
+      "502: \t\tif (s) {",
+      "503: \t\t\t/*",
+      "504: \t\t\t * Because we can reject modules that are malformed"
+     ]
+    },
+    {
+     "arch": "powerpc",
+     "file": "arch/powerpc/kernel/module.c",
+     "line": 35,
+     "snippet": [
+      "35: {",
+      "36: \tconst Elf_Shdr *sect;",
+      "37: \tint rc;",
+      "38: ",
+      "39: \trc = module_finalize_ftrace(me, sechdrs);",
+      "40: \tif (rc)",
+      "41: \t\treturn rc;",
+      "42: ",
+      "43: \t/* Apply feature fixups */",
+      "44: \tsect = find_section(hdr, sechdrs, \"__ftr_fixup\");",
+      "45: \tif (sect != NULL)",
+      "46: \t\tdo_feature_fixups(cur_cpu_spec->cpu_features,",
+      "47: \t\t\t\t  (void *)sect->sh_addr,",
+      "48: \t\t\t\t  (void *)sect->sh_addr + sect->sh_size);",
+      "49: ",
+      "50: \tsect = find_section(hdr, sechdrs, \"__mmu_ftr_fixup\");",
+      "51: \tif (sect != NULL)",
+      "52: \t\tdo_feature_fixups(cur_cpu_spec->mmu_features,"
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/kernel/module.c",
+     "line": 898,
+     "snippet": [
+      "898: {",
+      "899: \tconst Elf_Shdr *s;",
+      "900: ",
+      "901: \ts = find_section(hdr, sechdrs, \".alternative\");",
+      "902: \tif (s)",
+      "903: \t\tapply_module_alternatives((void *)s->sh_addr, s->sh_size);",
+      "904: ",
+      "905: \treturn 0;",
+      "906: }"
+     ]
+    }
+   ],
+   "caller_sites_total": 1,
+   "caller_sites": [
+    {
+     "file": "kernel/module/main.c",
+     "line": 3031,
+     "func": "post_relocation",
+     "subsystem": "kernel",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "3025: \t\t       info->sechdrs[info->index.pcpu].sh_size);",
+      "3026: ",
+      "3027: \t/* Setup kallsyms-specific fields. */",
+      "3028: \tadd_kallsyms(mod, info);",
+      "3029: ",
+      "3030: \t/* Arch-specific module finalizing. */",
+      "3031: \treturn module_finalize(info->hdr, info->sechdrs, mod);",
+      "3032: }",
+      "3033: ",
+      "3034: /* Call module constructors. */",
+      "3035: static void do_mod_ctors(struct module *mod)"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F22",
+   "iface": "vmemmap_free",
+   "slots": [
+    2
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/arm64/mm/mmu.c:1636:unmap_hotplug_range",
+     "line": 1647,
+     "receiver_arch": "arm64",
+     "receiver_file": "arch/arm64/mm/mmu.c",
+     "slot": 2,
+     "raw_cond": "!free_mapped && altmap",
+     "trigger_action": "仅告警后可能继续(WARN_ON)",
+     "required_cond": "!(!free_mapped && altmap)",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "1642: \t * altmap can only be used as vmemmap mapping backing memory.",
+      "1643: \t * In case the backing memory itself is not being freed, then",
+      "1644: \t * altmap is irrelevant. Warn about this inconsistency when",
+      "1645: \t * encountered.",
+      "1646: \t */",
+      "1647: \tWARN_ON(!free_mapped && altmap);",
+      "1648: ",
+      "1649: \tdo {",
+      "1650: \t\tnext = pgd_addr_end(addr, end);",
+      "1651: \t\tpgdp = pgd_offset_k(addr);",
+      "1652: \t\tpgd = READ_ONCE(*pgdp);",
+      "1653: \t\tif (pgd_none(pgd))"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "powerpc",
+     "file": "arch/powerpc/mm/init_64.c",
+     "line": 380,
+     "snippet": [
+      "380: {",
+      "381: #ifdef CONFIG_PPC_BOOK3S_64",
+      "382: \tif (radix_enabled())",
+      "383: \t\treturn radix__vmemmap_free(start, end, altmap);",
+      "384: #endif",
+      "385: \treturn __vmemmap_free(start, end, altmap);",
+      "386: }",
+      "387: ",
+      "388: #endif",
+      "389: ",
+      "390: #endif /* CONFIG_SPARSEMEM_VMEMMAP */",
+      "391: ",
+      "392: #ifdef CONFIG_PPC_BOOK3S_64",
+      "393: unsigned int mmu_lpid_bits;",
+      "394: #ifdef CONFIG_KVM_BOOK3S_HV_POSSIBLE",
+      "395: EXPORT_SYMBOL_GPL(mmu_lpid_bits);",
+      "396: #endif",
+      "397: unsigned int mmu_pid_bits;"
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/mm/init.c",
+     "line": 1749,
+     "snippet": [
+      "1749: {",
+      "1750: \tremove_pgd_mapping(start, end, true, altmap);",
+      "1751: }",
+      "1752: #endif /* CONFIG_MEMORY_HOTPLUG */"
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/mm/init_64.c",
+     "line": 1259,
+     "snippet": [
+      "1259: {",
+      "1260: \tVM_BUG_ON(!PAGE_ALIGNED(start));",
+      "1261: \tVM_BUG_ON(!PAGE_ALIGNED(end));",
+      "1262: ",
+      "1263: \tremove_pagetable(start, end, false, altmap);",
+      "1264: }",
+      "1265: ",
+      "1266: static void __meminit",
+      "1267: kernel_physical_mapping_remove(unsigned long start, unsigned long end)",
+      "1268: {",
+      "1269: \tstart = (unsigned long)__va(start);",
+      "1270: \tend = (unsigned long)__va(end);",
+      "1271: ",
+      "1272: \tremove_pagetable(start, end, true, NULL);",
+      "1273: }",
+      "1274: ",
+      "1275: void __ref arch_remove_memory(u64 start, u64 size, struct vmem_altmap *altmap,",
+      "1276: \t\t\t      struct dev_pagemap *pgmap)"
+     ]
+    }
+   ],
+   "caller_sites_total": 2,
+   "caller_sites": [
+    {
+     "file": "mm/sparse-vmemmap.c",
+     "line": 701,
+     "func": "depopulate_section_memmap",
+     "subsystem": "mm",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "695: \t\tstruct vmem_altmap *altmap, struct dev_pagemap *pgmap)",
+      "696: {",
+      "697: \tunsigned long start = (unsigned long) pfn_to_page(pfn);",
+      "698: \tunsigned long end = start + nr_pages * sizeof(struct page);",
+      "699: ",
+      "700: \tmemmap_pages_add(-section_nr_vmemmap_pages(pfn, nr_pages, altmap, pgmap));",
+      "701: \tvmemmap_free(start, end, altmap);",
+      "702: }",
+      "703: ",
+      "704: static void free_map_bootmem(struct page *memmap)",
+      "705: {"
+     ]
+    },
+    {
+     "file": "mm/sparse-vmemmap.c",
+     "line": 712,
+     "func": "free_map_bootmem",
+     "subsystem": "mm",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "706: \tunsigned long start = (unsigned long)memmap;",
+      "707: \tunsigned long end = (unsigned long)(memmap + PAGES_PER_SECTION);",
+      "708: \tunsigned long pfn = page_to_pfn(memmap);",
+      "709: ",
+      "710: \tmemmap_boot_pages_add(-section_nr_vmemmap_pages(pfn, PAGES_PER_SECTION,",
+      "711: \t\t\t\t\t\t\tNULL, NULL));",
+      "712: \tvmemmap_free(start, end, NULL);",
+      "713: }",
+      "714: ",
+      "715: static int clear_subsection_map(unsigned long pfn, unsigned long nr_pages)",
+      "716: {"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F23",
+   "iface": "arch_dup_task_struct",
+   "slots": [
+    1
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/powerpc/kernel/process.c:592:flush_all_to_thread",
+     "line": 595,
+     "receiver_arch": "powerpc",
+     "receiver_file": "arch/powerpc/kernel/process.c",
+     "slot": 1,
+     "raw_cond": "tsk != current",
+     "trigger_action": "硬断言中止(BUG_ON)",
+     "required_cond": "tsk == current",
+     "polarity_status": "已定向",
+     "snippet": [
+      "590: ",
+      "591: void flush_all_to_thread(struct task_struct *tsk)",
+      "592: {",
+      "593: \tif (tsk->thread.regs) {",
+      "594: \t\tpreempt_disable();",
+      "595: \t\tBUG_ON(tsk != current);",
+      "596: #ifdef CONFIG_SPE",
+      "597: \t\tif (tsk->thread.regs->msr & MSR_SPE)",
+      "598: \t\t\ttsk->thread.spefscr = mfspr(SPRN_SPEFSCR);",
+      "599: #endif",
+      "600: \t\tsave_all(tsk);",
+      "601: "
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "arm64",
+     "file": "arch/arm64/kernel/process.c",
+     "line": 350,
+     "snippet": [
+      "350: {",
+      "351: \t/*",
+      "352: \t * The current/src task's FPSIMD state may or may not be live, and may",
+      "353: \t * have been altered by ptrace after entry to the kernel. Save the",
+      "354: \t * effective FPSIMD state so that this will be copied into dst.",
+      "355: \t */",
+      "356: \tfpsimd_save_and_flush_current_state();",
+      "357: \tfpsimd_sync_from_effective_state(src);",
+      "358: ",
+      "359: \t*dst = *src;",
+      "360: ",
+      "361: \t/*",
+      "362: \t * Drop stale reference to src's sve_state and convert dst to",
+      "363: \t * non-streaming FPSIMD mode.",
+      "364: \t */",
+      "365: \tdst->thread.fp_type = FP_STATE_FPSIMD;",
+      "366: \tdst->thread.sve_state = NULL;",
+      "367: \tclear_tsk_thread_flag(dst, TIF_SVE);"
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/kernel/process.c",
+     "line": 217,
+     "snippet": [
+      "217: {",
+      "218: \tfstate_save(src, task_pt_regs(src));",
+      "219: \t*dst = *src;",
+      "220: \t/* clear entire V context, including datap for a new task */",
+      "221: \tmemset(&dst->thread.vstate, 0, sizeof(struct __riscv_v_ext_state));",
+      "222: \tmemset(&dst->thread.kernel_vstate, 0, sizeof(struct __riscv_v_ext_state));",
+      "223: \tclear_tsk_thread_flag(dst, TIF_RISCV_V_DEFER_RESTORE);",
+      "224: ",
+      "225: \treturn 0;",
+      "226: }",
+      "227: ",
+      "228: asmlinkage void ret_from_fork_kernel(void *fn_arg, int (*fn)(void *), struct pt_regs *regs)",
+      "229: {",
+      "230: \tfn(fn_arg);",
+      "231: ",
+      "232: \tsyscall_exit_to_user_mode(regs);",
+      "233: }",
+      "234: "
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/kernel/process.c",
+     "line": 106,
+     "snippet": [
+      "106: {",
+      "107: \t/* fpu_clone() will initialize the \"dst_fpu\" memory */",
+      "108: \tmemcpy_and_pad(dst, arch_task_struct_size, src, sizeof(*dst), 0);",
+      "109: ",
+      "110: #ifdef CONFIG_VM86",
+      "111: \tdst->thread.vm86 = NULL;",
+      "112: #endif",
+      "113: ",
+      "114: \treturn 0;",
+      "115: }",
+      "116: ",
+      "117: #ifdef CONFIG_X86_64",
+      "118: void arch_release_task_struct(struct task_struct *tsk)",
+      "119: {",
+      "120: \tif (fpu_state_size_dynamic() && !(tsk->flags & (PF_KTHREAD | PF_USER_WORKER)))",
+      "121: \t\tfpstate_free(x86_task_fpu(tsk));",
+      "122: }",
+      "123: #endif"
+     ]
+    }
+   ],
+   "caller_sites_total": 1,
+   "caller_sites": [
+    {
+     "file": "kernel/fork.c",
+     "line": 926,
+     "func": "dup_task_struct",
+     "subsystem": "kernel",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "!tsk",
+       "kind": "提前返回",
+       "vars": [
+        "tsk"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "920: \tif (node == NUMA_NO_NODE)",
+      "921: \t\tnode = tsk_fork_get_node(orig);",
+      "922: \ttsk = alloc_task_struct_node(node);",
+      "923: \tif (!tsk)",
+      "924: \t\treturn NULL;",
+      "925: ",
+      "926: \terr = arch_dup_task_struct(tsk, orig);",
+      "927: \tif (err)",
+      "928: \t\tgoto free_tsk;",
+      "929: ",
+      "930: \terr = alloc_thread_stack_node(tsk, node);"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F24",
+   "iface": "__ptrace_unlink",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "kernel/ptrace.c:136:__ptrace_unlink",
+     "line": 138,
+     "receiver_arch": "generic",
+     "receiver_file": "kernel/ptrace.c",
+     "slot": 0,
+     "raw_cond": "!child->ptrace",
+     "trigger_action": "硬断言中止(BUG_ON)",
+     "required_cond": "child->ptrace",
+     "polarity_status": "已定向",
+     "snippet": [
+      "133:  * write_lock_irq(tasklist_lock)",
+      "134:  */",
+      "135: void __ptrace_unlink(struct task_struct *child)",
+      "136: {",
+      "137: \tconst struct cred *old_cred;",
+      "138: \tBUG_ON(!child->ptrace);",
+      "139: ",
+      "140: \tclear_task_syscall_work(child, SYSCALL_TRACE);",
+      "141: #if defined(CONFIG_GENERIC_ENTRY) || defined(TIF_SYSCALL_EMU)",
+      "142: \tclear_task_syscall_work(child, SYSCALL_EMU);",
+      "143: #endif",
+      "144: "
+     ]
+    }
+   ],
+   "other_arch_impls": [],
+   "caller_sites_total": 1,
+   "caller_sites": [
+    {
+     "file": "include/linux/ptrace.h",
+     "line": 99,
+     "func": "ptrace_unlink",
+     "subsystem": "include",
+     "builds": [
+      "arm",
+      "powerpc",
+      "riscv",
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "unlikely(child->ptrace)",
+       "kind": "包住（then）",
+       "vars": [
+        "child"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "93: \treturn !same_thread_group(child->real_parent, child->parent);",
+      "94: }",
+      "95: ",
+      "96: static inline void ptrace_unlink(struct task_struct *child)",
+      "97: {",
+      "98: \tif (unlikely(child->ptrace))",
+      "99: \t\t__ptrace_unlink(child);",
+      "100: }",
+      "101: ",
+      "102: int generic_ptrace_peekdata(struct task_struct *tsk, unsigned long addr,",
+      "103: \t\t\t    unsigned long data);"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F25",
+   "iface": "arch_bpf_trampoline_size",
+   "slots": [
+    1
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/arm64/net/bpf_jit_comp.c:2701:prepare_trampoline",
+     "line": 2731,
+     "receiver_arch": "arm64",
+     "receiver_file": "arch/arm64/net/bpf_jit_comp.c",
+     "slot": 1,
+     "raw_cond": "(flags & BPF_TRAMP_F_INDIRECT) && (flags & ~(BPF_TRAMP_F_INDIRECT | BPF_TRAMP_F_RET_FENTRY_RET))",
+     "trigger_action": "仅告警后可能继续(WARN_ON_ONCE)",
+     "required_cond": "!((flags & BPF_TRAMP_F_INDIRECT) && (flags & ~(BPF_TRAMP_F_INDIRECT | BPF_TRAMP_F_RET_FENTRY_RET)))",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "2726: \t * incompatible with F_CALL_ORIG | F_SKIP_FRAME | F_IP_ARG because",
+      "2727: \t * @func_addr. Arena conversion relies on this: bpf_tramp_arena_base()",
+      "2728: \t * only returns a base for the indirect trampoline, which therefore",
+      "2729: \t * never calls the original function with converted arguments.",
+      "2730: \t */",
+      "2731: \tWARN_ON_ONCE((flags & BPF_TRAMP_F_INDIRECT) &&",
+      "2732: \t\t     (flags & ~(BPF_TRAMP_F_INDIRECT | BPF_TRAMP_F_RET_FENTRY_RET)));",
+      "2733: ",
+      "2734: \tarena_base = bpf_tramp_arena_base(m, tnodes, flags);",
+      "2735: ",
+      "2736: \t/* trampoline stack layout:",
+      "2737: \t *                    [ parent ip         ]"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "powerpc",
+     "file": "arch/powerpc/net/bpf_jit_comp.c",
+     "line": 1194,
+     "snippet": [
+      "1194: {",
+      "1195: \tstruct bpf_tramp_image im;",
+      "1196: \tint ret;",
+      "1197: ",
+      "1198: \tret = __arch_prepare_bpf_trampoline(&im, NULL, NULL, NULL, m, flags, tnodes, func_addr);",
+      "1199: \treturn ret;",
+      "1200: }",
+      "1201: ",
+      "1202: int arch_prepare_bpf_trampoline(struct bpf_tramp_image *im, void *image, void *image_end,",
+      "1203: \t\t\t\tconst struct btf_func_model *m, u32 flags,",
+      "1204: \t\t\t\tstruct bpf_tramp_nodes *tnodes,",
+      "1205: \t\t\t\tvoid *func_addr)",
+      "1206: {",
+      "1207: \tu32 size = image_end - image;",
+      "1208: \tvoid *rw_image, *tmp;",
+      "1209: \tint ret;",
+      "1210: ",
+      "1211: \t/*"
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/net/bpf_jit_comp64.c",
+     "line": 1301,
+     "snippet": [
+      "1301: {",
+      "1302: \tstruct bpf_tramp_image im;",
+      "1303: \tstruct rv_jit_context ctx;",
+      "1304: \tint ret;",
+      "1305: ",
+      "1306: \tctx.ninsns = 0;",
+      "1307: \tctx.insns = NULL;",
+      "1308: \tctx.ro_insns = NULL;",
+      "1309: \tret = __arch_prepare_bpf_trampoline(&im, m, tnodes, func_addr, flags, &ctx);",
+      "1310: ",
+      "1311: \treturn ret < 0 ? ret : ninsns_rvoff(ctx.ninsns);",
+      "1312: }",
+      "1313: ",
+      "1314: void *arch_alloc_bpf_trampoline(unsigned int size)",
+      "1315: {",
+      "1316: \treturn bpf_prog_pack_alloc(size, bpf_fill_ill_insns, false);",
+      "1317: }",
+      "1318: "
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/net/bpf_jit_comp.c",
+     "line": 3813,
+     "snippet": [
+      "3813: {",
+      "3814: \tstruct bpf_tramp_image im;",
+      "3815: \tvoid *image;",
+      "3816: \tint ret;",
+      "3817: ",
+      "3818: \t/* Allocate a temporary buffer for __arch_prepare_bpf_trampoline().",
+      "3819: \t *",
+      "3820: \t * We cannot use kvmalloc here, because we need image to be in",
+      "3821: \t * module memory range.",
+      "3822: \t * Since it must be writable use execmem_alloc(EXECMEM_MODULE_DATA)",
+      "3823: \t * that returns writable memory in the module address space.",
+      "3824: \t */",
+      "3825: \timage = execmem_alloc(EXECMEM_MODULE_DATA, PAGE_SIZE);",
+      "3826: \tif (!image)",
+      "3827: \t\treturn -ENOMEM;",
+      "3828: ",
+      "3829: \tret = __arch_prepare_bpf_trampoline(&im, image, image + PAGE_SIZE, image,",
+      "3830: \t\t\t\t\t    m, flags, tnodes, func_addr);"
+     ]
+    }
+   ],
+   "caller_sites_total": 2,
+   "caller_sites": [
+    {
+     "file": "kernel/bpf/bpf_struct_ops.c",
+     "line": 654,
+     "func": "bpf_struct_ops_prepare_trampoline",
+     "subsystem": "kernel",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "648: \ttnodes[BPF_TRAMP_FENTRY].nodes[0] = node;",
+      "649: \ttnodes[BPF_TRAMP_FENTRY].nr_nodes = 1;",
+      "650: ",
+      "651: \tif (model->ret_size > 0)",
+      "652: \t\tflags |= BPF_TRAMP_F_RET_FENTRY_RET;",
+      "653: ",
+      "654: \tsize = arch_bpf_trampoline_size(model, flags, tnodes, stub_func);",
+      "655: \tif (size <= 0)",
+      "656: \t\treturn size ? : -EFAULT;",
+      "657: ",
+      "658: \t/* Allocate image buffer if necessary */"
+     ]
+    },
+    {
+     "file": "kernel/bpf/trampoline.c",
+     "line": 762,
+     "func": "bpf_trampoline_update",
+     "subsystem": "kernel",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "IS_ERR(tnodes)",
+       "kind": "提前返回",
+       "vars": [
+        "tnodes"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "total == 0",
+       "kind": "提前返回",
+       "vars": [
+        "total"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "756: \t\t\t */",
+      "757: \t\t\ttr->flags &= ~BPF_TRAMP_F_SKIP_FRAME;",
+      "758: \t\t}",
+      "759: \t}",
+      "760: #endif",
+      "761: ",
+      "762: \tsize = arch_bpf_trampoline_size(&tr->func.model, tr->flags,",
+      "763: \t\t\t\t\ttnodes, tr->func.addr);",
+      "764: \tif (size < 0) {",
+      "765: \t\terr = size;",
+      "766: \t\tgoto out;"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F26",
+   "iface": "clear_pages",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/powerpc/include/asm/page_32.h:41:clear_page",
+     "line": 44,
+     "receiver_arch": "generic",
+     "receiver_file": "include/linux/mm.h",
+     "slot": 0,
+     "raw_cond": "(unsigned long)addr & (L1_CACHE_BYTES - 1)",
+     "trigger_action": "仅告警后可能继续(WARN_ON)",
+     "required_cond": "((unsigned long)addr & (L1_CACHE_BYTES - 1)) == 0",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "39:  */",
+      "40: static inline void clear_page(void *addr)",
+      "41: {",
+      "42: \tunsigned int i;",
+      "43: ",
+      "44: \tWARN_ON((unsigned long)addr & (L1_CACHE_BYTES - 1));",
+      "45: ",
+      "46: \tfor (i = 0; i < PAGE_SIZE / L1_CACHE_BYTES; i++, addr += L1_CACHE_BYTES)",
+      "47: \t\tdcbz(addr);",
+      "48: }",
+      "49: extern void copy_page(void *to, void *from);",
+      "50: "
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "x86",
+     "file": "arch/x86/include/asm/page_64.h",
+     "line": 86,
+     "snippet": [
+      "86: {",
+      "87: \tu64 len = npages * PAGE_SIZE;",
+      "88: \t/*",
+      "89: \t * Clean up KMSAN metadata for the pages being cleared. The assembly call",
+      "90: \t * below clobbers @addr, so perform unpoisoning before it.",
+      "91: \t */",
+      "92: \tkmsan_unpoison_memory(addr, len);",
+      "93: ",
+      "94: \t/*",
+      "95: \t * The inline asm embeds a CALL instruction and usually that is a no-no",
+      "96: \t * due to the compiler not knowing that and thus being unable to track",
+      "97: \t * callee-clobbered registers.",
+      "98: \t *",
+      "99: \t * In this case that is fine because the registers clobbered by",
+      "100: \t * __clear_pages_unrolled() are part of the inline asm register",
+      "101: \t * specification.",
+      "102: \t */",
+      "103: \tasm volatile(ALTERNATIVE_2(\"call __clear_pages_unrolled\","
+     ]
+    }
+   ],
+   "caller_sites_total": 2,
+   "caller_sites": [
+    {
+     "file": "kernel/fork.c",
+     "line": 352,
+     "func": "alloc_thread_stack_node",
+     "subsystem": "kernel",
+     "builds": [
+      "arm",
+      "arm64",
+      "riscv"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "memcg_charge_kernel_stack(vm_area)",
+       "kind": "提前返回",
+       "vars": [
+        "vm_area"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "vm_area",
+       "kind": "包住（then）",
+       "vars": [
+        "vm_area"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "346: \t\tif (!kasan_hw_tags_enabled())",
+      "347: \t\t\tkasan_unpoison_range(vm_area->addr, THREAD_SIZE);",
+      "348: ",
+      "349: \t\tstack = kasan_reset_tag(vm_area->addr);",
+      "350: ",
+      "351: \t\t/* Clear stale pointers from reused stack. */",
+      "352: \t\tclear_pages(vm_area->addr, vm_area->nr_pages);",
+      "353: ",
+      "354: \t\ttsk->stack_vm_area = vm_area;",
+      "355: \t\ttsk->stack = stack;",
+      "356: \t\treturn 0;"
+     ]
+    },
+    {
+     "file": "mm/page_alloc.c",
+     "line": 1225,
+     "func": "clear_highpages_kasan_tagged",
+     "subsystem": "mm",
+     "builds": [
+      "arm",
+      "arm64",
+      "powerpc",
+      "riscv"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "!",
+       "kind": "包住（then）",
+       "vars": [],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "1219: ",
+      "1220: static void clear_highpages_kasan_tagged(struct page *page, int numpages)",
+      "1221: {",
+      "1222: \t/* s390's use of memset() could override KASAN redzones. */",
+      "1223: \tkasan_disable_current();",
+      "1224: \tif (!IS_ENABLED(CONFIG_HIGHMEM)) {",
+      "1225: \t\tclear_pages(kasan_reset_tag(page_address(page)), numpages);",
+      "1226: \t} else {",
+      "1227: \t\tint i;",
+      "1228: ",
+      "1229: \t\tfor (i = 0; i < numpages; i++)"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F27",
+   "iface": "ioremap_wt",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/x86/mm/ioremap.c:186:__ioremap_caller",
+     "line": 203,
+     "receiver_arch": "x86",
+     "receiver_file": "arch/x86/mm/ioremap.c",
+     "slot": 0,
+     "raw_cond": "!phys_addr_valid(phys_addr)",
+     "trigger_action": "提前返回错误",
+     "required_cond": "phys_addr_valid(phys_addr)",
+     "polarity_status": "已定向",
+     "snippet": [
+      "198: \t/* Don't allow wraparound or zero size */",
+      "199: \tlast_addr = phys_addr + size - 1;",
+      "200: \tif (!size || last_addr < phys_addr)",
+      "201: \t\treturn NULL;",
+      "202: ",
+      "203: \tif (!phys_addr_valid(phys_addr)) {",
+      "204: \t\tprintk(KERN_WARNING \"ioremap: invalid physical address %llx\\n\",",
+      "205: \t\t       (unsigned long long)phys_addr);",
+      "206: \t\tWARN_ON_ONCE(1);",
+      "207: \t\treturn NULL;",
+      "208: \t}",
+      "209: "
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "powerpc",
+     "file": "arch/powerpc/mm/ioremap_32.c",
+     "line": 10,
+     "snippet": [
+      "10: {",
+      "11: \tpgprot_t prot = pgprot_cached_wthru(PAGE_KERNEL);",
+      "12: ",
+      "13: \treturn __ioremap_caller(addr, size, prot, __builtin_return_address(0));",
+      "14: }",
+      "15: EXPORT_SYMBOL(ioremap_wt);",
+      "16: ",
+      "17: void __iomem *",
+      "18: __ioremap_caller(phys_addr_t addr, unsigned long size, pgprot_t prot, void *caller)",
+      "19: {",
+      "20: \tunsigned long v;",
+      "21: \tphys_addr_t p, offset;",
+      "22: \tint err;",
+      "23: ",
+      "24: \t/*",
+      "25: \t * If the address lies within the first 16 MB, assume it's in ISA",
+      "26: \t * memory space",
+      "27: \t */"
+     ]
+    }
+   ],
+   "caller_sites_total": 1,
+   "caller_sites": [
+    {
+     "file": "kernel/iomem.c",
+     "line": 111,
+     "func": "memremap",
+     "subsystem": "kernel",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "!addr && (flags & MEMREMAP_WT)",
+       "kind": "包住（then）",
+       "vars": [
+        "addr",
+        "flags"
+       ],
+       "reassigned": [
+        "addr"
+       ]
+      },
+      {
+       "cond": "!flags",
+       "kind": "提前返回",
+       "vars": [
+        "flags"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "is_ram == REGION_MIXED",
+       "kind": "提前返回",
+       "vars": [
+        "is_ram"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!addr && is_ram == REGION_INTERSECTS && flags != MEMREMAP_WB",
+       "kind": "提前返回",
+       "vars": [
+        "addr",
+        "flags",
+        "is_ram"
+       ],
+       "reassigned": [
+        "addr"
+       ]
+      }
+     ],
+     "snippet": [
+      "105: \t\tWARN_ONCE(1, \"memremap attempted on ram %pa size: %#lx\\n\",",
+      "106: \t\t\t\t&offset, (unsigned long) size);",
+      "107: \t\treturn NULL;",
+      "108: \t}",
+      "109: ",
+      "110: \tif (!addr && (flags & MEMREMAP_WT))",
+      "111: \t\taddr = ioremap_wt(offset, size);",
+      "112: ",
+      "113: \tif (!addr && (flags & MEMREMAP_WC))",
+      "114: \t\taddr = ioremap_wc(offset, size);",
+      "115: "
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F28",
+   "iface": "arch_static_call_transform",
+   "slots": [
+    0,
+    1
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/x86/kernel/static_call.c:146:__static_call_validate",
+     "line": 149,
+     "receiver_arch": "x86",
+     "receiver_file": "arch/x86/kernel/static_call.c",
+     "slot": 0,
+     "raw_cond": "tramp && memcmp(insn+5, tramp_ud, 3)",
+     "trigger_action": "条件成立即触发断言",
+     "required_cond": "!(tramp && memcmp(insn+5, tramp_ud, 3))",
+     "polarity_status": "已定向",
+     "snippet": [
+      "144: ",
+      "145: static void __static_call_validate(u8 *insn, bool tail, bool tramp)",
+      "146: {",
+      "147: \tu8 opcode = insn[0];",
+      "148: ",
+      "149: \tif (tramp && memcmp(insn+5, tramp_ud, 3)) {",
+      "150: \t\tpr_err(\"trampoline signature fail\");",
+      "151: \t\tBUG();",
+      "152: \t}",
+      "153: ",
+      "154: \tif (tail) {",
+      "155: \t\tif (opcode == JMP32_INSN_OPCODE ||"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "arm64",
+     "file": "arch/arm64/kernel/static_call.c",
+     "line": 8,
+     "snippet": [
+      "8: {",
+      "9: \tu64 literal;",
+      "10: \tint ret;",
+      "11: ",
+      "12: \tif (!func)",
+      "13: \t\tfunc = __static_call_return0;",
+      "14: ",
+      "15: \t/* decode the instructions to discover the literal address */",
+      "16: \tliteral = ALIGN_DOWN((u64)tramp + 4, SZ_4K) +",
+      "17: \t\t  aarch64_insn_adrp_get_offset(le32_to_cpup(tramp + 4)) +",
+      "18: \t\t  8 * aarch64_insn_decode_immediate(AARCH64_INSN_IMM_12,",
+      "19: \t\t\t\t\t\t    le32_to_cpup(tramp + 8));",
+      "20: ",
+      "21: \tret = aarch64_insn_write_literal_u64((void *)literal, (u64)func);",
+      "22: \tWARN_ON_ONCE(ret);",
+      "23: }",
+      "24: EXPORT_SYMBOL_GPL(arch_static_call_transform);"
+     ]
+    },
+    {
+     "arch": "powerpc",
+     "file": "arch/powerpc/kernel/static_call.c",
+     "line": 8,
+     "snippet": [
+      "8: {",
+      "9: \tint err;",
+      "10: \tbool is_ret0 = (func == __static_call_return0);",
+      "11: \tunsigned long _tramp = (unsigned long)tramp;",
+      "12: \tunsigned long _func = (unsigned long)func;",
+      "13: \tunsigned long _ret0 = _tramp + PPC_SCT_RET0;",
+      "14: \tbool is_short = is_offset_in_branch_range((long)func - (long)(site ? : tramp));",
+      "15: ",
+      "16: \tmutex_lock(&text_mutex);",
+      "17: ",
+      "18: \tif (site && tail) {",
+      "19: \t\tif (!func)",
+      "20: \t\t\terr = patch_instruction(site, ppc_inst(PPC_RAW_BLR()));",
+      "21: \t\telse if (is_ret0)",
+      "22: \t\t\terr = patch_branch(site, _ret0, 0);",
+      "23: \t\telse if (is_short)",
+      "24: \t\t\terr = patch_branch(site, _func, 0);",
+      "25: \t\telse if (tramp)"
+     ]
+    }
+   ],
+   "caller_sites_total": 3,
+   "caller_sites": [
+    {
+     "file": "kernel/static_call_inline.c",
+     "line": 147,
+     "func": "__static_call_update",
+     "subsystem": "kernel",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "key->func == func",
+       "kind": "提前返回",
+       "vars": [
+        "func",
+        "key"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "141: ",
+      "142: \tif (key->func == func)",
+      "143: \t\tgoto done;",
+      "144: ",
+      "145: \tkey->func = func;",
+      "146: ",
+      "147: \tarch_static_call_transform(NULL, tramp, func, false);",
+      "148: ",
+      "149: \t/*",
+      "150: \t * If uninitialized, we'll not update the callsites, but they still",
+      "151: \t * point to the trampoline and we just patched that."
+     ]
+    },
+    {
+     "file": "kernel/static_call_inline.c",
+     "line": 209,
+     "func": "__static_call_update",
+     "subsystem": "kernel",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "!init && static_call_is_init(site)",
+       "kind": "提前返回",
+       "vars": [
+        "init",
+        "site"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!kernel_text_address((unsigned long)site_addr)",
+       "kind": "提前返回",
+       "vars": [
+        "site_addr"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!site_mod->sites",
+       "kind": "提前返回",
+       "vars": [
+        "site_mod"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "key->func == func",
+       "kind": "提前返回",
+       "vars": [
+        "func",
+        "key"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "WARN_ON_ONCE(!static_call_initialized)",
+       "kind": "提前返回",
+       "vars": [
+        "__flags",
+        "__ret_warn_on",
+        "static_call_initialized"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "203: \t\t\t\tWARN_ONCE(!static_call_is_init(site),",
+      "204: \t\t\t\t\t  \"can't patch static call site at %pS\",",
+      "205: \t\t\t\t\t  site_addr);",
+      "206: \t\t\t\tcontinue;",
+      "207: \t\t\t}",
+      "208: ",
+      "209: \t\t\tarch_static_call_transform(site_addr, tramp, func,",
+      "210: \t\t\t\t\t\t   static_call_is_tail(site));",
+      "211: \t\t}",
+      "212: \t}",
+      "213: "
+     ]
+    },
+    {
+     "file": "kernel/static_call_inline.c",
+     "line": 286,
+     "func": "__static_call_init",
+     "subsystem": "kernel",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "start == stop",
+       "kind": "提前返回",
+       "vars": [
+        "start",
+        "stop"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "280: \t\t\tsite_mod->sites = site;",
+      "281: \t\t\tsite_mod->next = static_call_key_next(key);",
+      "282: \t\t\tkey->mods = site_mod;",
+      "283: \t\t}",
+      "284: ",
+      "285: do_transform:",
+      "286: \t\tarch_static_call_transform(site_addr, NULL, key->func,",
+      "287: \t\t\t\tstatic_call_is_tail(site));",
+      "288: \t}",
+      "289: ",
+      "290: \treturn 0;"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F29",
+   "iface": "bpf_jit_free",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/arm64/net/bpf_jit_comp.c:3358:bpf_jit_free",
+     "line": 3384,
+     "receiver_arch": "arm64",
+     "receiver_file": "arch/arm64/net/bpf_jit_comp.c",
+     "slot": 0,
+     "raw_cond": "!bpf_prog_kallsyms_verify_off(prog)",
+     "trigger_action": "仅告警后可能继续(WARN_ON_ONCE)",
+     "required_cond": "bpf_prog_kallsyms_verify_off(prog)",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "3379: \t\t\tpriv_stack_alloc_sz = round_up(prog->aux->stack_depth, 16) +",
+      "3380: \t\t\t\t\t      2 * PRIV_STACK_GUARD_SZ;",
+      "3381: \t\t\tpriv_stack_check_guard(priv_stack_ptr, priv_stack_alloc_sz, prog);",
+      "3382: \t\t\tfree_percpu(prog->aux->priv_stack_ptr);",
+      "3383: \t\t}",
+      "3384: \t\tWARN_ON_ONCE(!bpf_prog_kallsyms_verify_off(prog));",
+      "3385: \t}",
+      "3386: ",
+      "3387: \tbpf_prog_unlock_free(prog);",
+      "3388: }"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "powerpc",
+     "file": "arch/powerpc/net/bpf_jit_comp.c",
+     "line": 478,
+     "snippet": [
+      "478: {",
+      "479: \tif (fp->jited) {",
+      "480: \t\tstruct powerpc_jit_data *jit_data = fp->aux->jit_data;",
+      "481: \t\tstruct bpf_binary_header *hdr;",
+      "482: \t\tvoid __percpu *priv_stack_ptr;",
+      "483: \t\tint priv_stack_alloc_size;",
+      "484: ",
+      "485: \t\t/*",
+      "486: \t\t * If we fail the final pass of JIT (from jit_subprogs),",
+      "487: \t\t * the program may not be finalized yet. Call finalize here",
+      "488: \t\t * before freeing it.",
+      "489: \t\t */",
+      "490: \t\tif (jit_data) {",
+      "491: \t\t\tbpf_jit_binary_pack_finalize(jit_data->fhdr, jit_data->hdr);",
+      "492: \t\t\tkvfree(jit_data->addrs);",
+      "493: \t\t\tkfree(jit_data);",
+      "494: \t\t}",
+      "495: \t\thdr = bpf_jit_binary_pack_hdr(fp);"
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/net/bpf_jit_core.c",
+     "line": 225,
+     "snippet": [
+      "225: {",
+      "226: \tif (prog->jited) {",
+      "227: \t\tstruct rv_jit_data *jit_data = prog->aux->jit_data;",
+      "228: \t\tstruct bpf_binary_header *hdr;",
+      "229: ",
+      "230: \t\t/*",
+      "231: \t\t * If we fail the final pass of JIT (from jit_subprogs),",
+      "232: \t\t * the program may not be finalized yet. Call finalize here",
+      "233: \t\t * before freeing it.",
+      "234: \t\t */",
+      "235: \t\tif (jit_data) {",
+      "236: \t\t\tbpf_jit_binary_pack_finalize(jit_data->ro_header, jit_data->header);",
+      "237: \t\t\tkvfree(jit_data->ctx.offset);",
+      "238: \t\t\tkfree(jit_data);",
+      "239: \t\t}",
+      "240: \t\thdr = bpf_jit_binary_pack_hdr(prog);",
+      "241: \t\tbpf_jit_binary_pack_free(hdr, NULL);",
+      "242: \t\tWARN_ON_ONCE(!bpf_prog_kallsyms_verify_off(prog));"
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/net/bpf_jit_comp.c",
+     "line": 4190,
+     "snippet": [
+      "4190: {",
+      "4191: \tif (prog->jited) {",
+      "4192: \t\tstruct x64_jit_data *jit_data = prog->aux->jit_data;",
+      "4193: \t\tstruct bpf_binary_header *hdr;",
+      "4194: \t\tvoid __percpu *priv_stack_ptr;",
+      "4195: \t\tint priv_stack_alloc_sz;",
+      "4196: ",
+      "4197: \t\t/*",
+      "4198: \t\t * If we fail the final pass of JIT (from jit_subprogs),",
+      "4199: \t\t * the program may not be finalized yet. Call finalize here",
+      "4200: \t\t * before freeing it.",
+      "4201: \t\t */",
+      "4202: \t\tif (jit_data) {",
+      "4203: \t\t\tbpf_jit_binary_pack_finalize(jit_data->header,",
+      "4204: \t\t\t\t\t\t     jit_data->rw_header);",
+      "4205: \t\t\tkvfree(jit_data->addrs);",
+      "4206: \t\t\tkfree(jit_data);",
+      "4207: \t\t}"
+     ]
+    }
+   ],
+   "caller_sites_total": 2,
+   "caller_sites": [
+    {
+     "file": "kernel/bpf/core.c",
+     "line": 3088,
+     "func": "bpf_prog_free_deferred",
+     "subsystem": "kernel",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "3082: \tfor (i = 0; i < aux->real_func_cnt; i++) {",
+      "3083: \t\t/* We can just unlink the subprog poke descriptor table as",
+      "3084: \t\t * it was originally linked to the main program and is also",
+      "3085: \t\t * released along with it.",
+      "3086: \t\t */",
+      "3087: \t\taux->func[i]->aux->poke_tab = NULL;",
+      "3088: \t\tbpf_jit_free(aux->func[i]);",
+      "3089: \t}",
+      "3090: \tif (aux->real_func_cnt) {",
+      "3091: \t\tkfree(aux->func);",
+      "3092: \t\tbpf_prog_unlock_free(aux->prog);"
+     ]
+    },
+    {
+     "file": "kernel/bpf/core.c",
+     "line": 3094,
+     "func": "bpf_prog_free_deferred",
+     "subsystem": "kernel",
+     "builds": [
+      "arm64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "aux->real_func_cnt",
+       "kind": "包住（else）",
+       "vars": [
+        "aux"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "3088: \t\tbpf_jit_free(aux->func[i]);",
+      "3089: \t}",
+      "3090: \tif (aux->real_func_cnt) {",
+      "3091: \t\tkfree(aux->func);",
+      "3092: \t\tbpf_prog_unlock_free(aux->prog);",
+      "3093: \t} else {",
+      "3094: \t\tbpf_jit_free(aux->prog);",
+      "3095: \t}",
+      "3096: }",
+      "3097: ",
+      "3098: void bpf_prog_free(struct bpf_prog *fp)"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F30",
+   "iface": "destroy_context",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/powerpc/mm/book3s64/mmu_context.c:272:destroy_context",
+     "line": 274,
+     "receiver_arch": "powerpc",
+     "receiver_file": "arch/powerpc/mm/book3s64/mmu_context.c",
+     "slot": 0,
+     "raw_cond": "!list_empty(&mm->context.iommu_group_mem_list)",
+     "trigger_action": "仅告警后可能继续(WARN_ON_ONCE)",
+     "required_cond": "list_empty(&mm->context.iommu_group_mem_list)",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "269: }",
+      "270: ",
+      "271: void destroy_context(struct mm_struct *mm)",
+      "272: {",
+      "273: #ifdef CONFIG_SPAPR_TCE_IOMMU",
+      "274: \tWARN_ON_ONCE(!list_empty(&mm->context.iommu_group_mem_list));",
+      "275: #endif",
+      "276: \t/*",
+      "277: \t * For tasks which were successfully initialized we end up calling",
+      "278: \t * arch_exit_mmap() which clears the process table entry. And",
+      "279: \t * arch_exit_mmap() is called before the required fullmm TLB flush",
+      "280: \t * which does a RIC=2 flush. Hence for an initialized task, we do clear"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "x86",
+     "file": "arch/x86/include/asm/mmu_context.h",
+     "line": 173,
+     "snippet": [
+      "173: {",
+      "174: \tdestroy_context_ldt(mm);",
+      "175: \tmm_free_global_asid(mm);",
+      "176: }",
+      "177: ",
+      "178: extern void switch_mm(struct mm_struct *prev, struct mm_struct *next,",
+      "179: \t\t      struct task_struct *tsk);",
+      "180: ",
+      "181: extern void switch_mm_irqs_off(struct mm_struct *prev, struct mm_struct *next,",
+      "182: \t\t\t       struct task_struct *tsk);",
+      "183: #define switch_mm_irqs_off switch_mm_irqs_off",
+      "184: ",
+      "185: #define activate_mm(prev, next)\t\t\t\\",
+      "186: do {\t\t\t\t\t\t\\",
+      "187: \tparavirt_enter_mmap(next);\t\t\\",
+      "188: \tswitch_mm_irqs_off((prev), (next), NULL);\t\\",
+      "189: } while (0);",
+      "190: "
+     ]
+    }
+   ],
+   "caller_sites_total": 2,
+   "caller_sites": [
+    {
+     "file": "kernel/fork.c",
+     "line": 736,
+     "func": "__mmdrop",
+     "subsystem": "kernel",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "730: \tcleanup_lazy_tlbs(mm);",
+      "731: ",
+      "732: \tWARN_ON_ONCE(mm == current->active_mm);",
+      "733: \tmm_destroy_sched(mm);",
+      "734: \tmm_free_pgd(mm);",
+      "735: \tmm_free_id(mm);",
+      "736: \tdestroy_context(mm);",
+      "737: \tmmu_notifier_subscriptions_destroy(mm);",
+      "738: \tcheck_mm(mm);",
+      "739: \tmm_pasid_drop(mm);",
+      "740: \tmm_destroy_cid(mm);"
+     ]
+    },
+    {
+     "file": "kernel/fork.c",
+     "line": 1159,
+     "func": "mm_init",
+     "subsystem": "kernel",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "mm_alloc_pgd(mm)",
+       "kind": "提前返回",
+       "vars": [
+        "mm"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "mm_alloc_id(mm)",
+       "kind": "提前返回",
+       "vars": [
+        "mm"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "init_new_context(p, mm)",
+       "kind": "提前返回",
+       "vars": [
+        "mm",
+        "p"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "mm_alloc_cid(mm, p)",
+       "kind": "提前返回",
+       "vars": [
+        "_old",
+        "_res",
+        "mm",
+        "p"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "mm_alloc_sched(mm)",
+       "kind": "提前返回",
+       "vars": [
+        "_old",
+        "_res",
+        "mm"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "percpu_counter_init_many(mm->rss_stat, 0, GFP_KERNEL_ACCOUNT,\n\t\t\t\t     NR_MM_COUNTERS)",
+       "kind": "提前返回",
+       "vars": [
+        "__key",
+        "mm"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "1153: ",
+      "1154: fail_pcpu:",
+      "1155: \tmm_destroy_sched(mm);",
+      "1156: fail_sched:",
+      "1157: \tmm_destroy_cid(mm);",
+      "1158: fail_cid:",
+      "1159: \tdestroy_context(mm);",
+      "1160: fail_nocontext:",
+      "1161: \tmm_free_id(mm);",
+      "1162: fail_noid:",
+      "1163: \tmm_free_pgd(mm);"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F31",
+   "iface": "pfn_pte",
+   "slots": [
+    1
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/x86/include/asm/pgtable.h:731:pfn_pte",
+     "line": 734,
+     "receiver_arch": "x86",
+     "receiver_file": "arch/x86/include/asm/pgtable.h",
+     "slot": 1,
+     "raw_cond": "(pgprot_val(pgprot) & (_PAGE_DIRTY | _PAGE_RW)) == _PAGE_DIRTY",
+     "trigger_action": "仅告警后可能继续(WARN_ON_ONCE)",
+     "required_cond": "(pgprot_val(pgprot) & (_PAGE_DIRTY | _PAGE_RW)) != _PAGE_DIRTY",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "729: ",
+      "730: static inline pte_t pfn_pte(unsigned long page_nr, pgprot_t pgprot)",
+      "731: {",
+      "732: \tphys_addr_t pfn = (phys_addr_t)page_nr << PAGE_SHIFT;",
+      "733: \t/* This bit combination is used to mark shadow stacks */",
+      "734: \tWARN_ON_ONCE((pgprot_val(pgprot) & (_PAGE_DIRTY | _PAGE_RW)) ==",
+      "735: \t\t\t_PAGE_DIRTY);",
+      "736: \tpfn ^= protnone_mask(pgprot_val(pgprot));",
+      "737: \tpfn &= PTE_PFN_MASK;",
+      "738: \treturn __pte(pfn | check_pgprot(pgprot));",
+      "739: }",
+      "740: "
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "powerpc",
+     "file": "arch/powerpc/include/asm/book3s/32/pgtable.h",
+     "line": 453,
+     "snippet": [
+      "453: {",
+      "454: \treturn __pte(((pte_basic_t)(pfn) << PTE_RPN_SHIFT) |",
+      "455: \t\t     pgprot_val(pgprot));",
+      "456: }",
+      "457: ",
+      "458: /* Generic modifiers for PTE bits */",
+      "459: static inline pte_t pte_wrprotect(pte_t pte)",
+      "460: {",
+      "461: \treturn __pte(pte_val(pte) & ~_PAGE_WRITE);",
+      "462: }",
+      "463: ",
+      "464: static inline pte_t pte_exprotect(pte_t pte)",
+      "465: {",
+      "466: \treturn __pte(pte_val(pte) & ~_PAGE_EXEC);",
+      "467: }",
+      "468: ",
+      "469: static inline pte_t pte_mkclean(pte_t pte)",
+      "470: {"
+     ]
+    },
+    {
+     "arch": "riscv",
+     "file": "arch/riscv/include/asm/pgtable.h",
+     "line": 331,
+     "snippet": [
+      "331: {",
+      "332: \tunsigned long prot_val = pgprot_val(prot);",
+      "333: ",
+      "334: \tALT_THEAD_PMA(prot_val);",
+      "335: ",
+      "336: \treturn __pte((pfn << _PAGE_PFN_SHIFT) | prot_val);",
+      "337: }",
+      "338: ",
+      "339: #define pte_pgprot pte_pgprot",
+      "340: static inline pgprot_t pte_pgprot(pte_t pte)",
+      "341: {",
+      "342: \tunsigned long pfn = pte_pfn(pte);",
+      "343: ",
+      "344: \treturn __pgprot(pte_val(pfn_pte(pfn, __pgprot(0))) ^ pte_val(pte));",
+      "345: }",
+      "346: ",
+      "347: static inline int pte_present(pte_t pte)",
+      "348: {"
+     ]
+    }
+   ],
+   "caller_sites_total": 10,
+   "caller_sites": [
+    {
+     "file": "include/linux/mm.h",
+     "line": 2681,
+     "func": "mk_pte",
+     "subsystem": "include",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "2675: \treturn page_folio(pfn_to_page(pfn));",
+      "2676: }",
+      "2677: ",
+      "2678: #ifdef CONFIG_MMU",
+      "2679: static inline pte_t mk_pte(const struct page *page, pgprot_t pgprot)",
+      "2680: {",
+      "2681: \treturn pfn_pte(page_to_pfn(page), pgprot);",
+      "2682: }",
+      "2683: ",
+      "2684: /**",
+      "2685:  * folio_mk_pte - Create a PTE for this folio"
+     ]
+    },
+    {
+     "file": "include/linux/mm.h",
+     "line": 2696,
+     "func": "folio_mk_pte",
+     "subsystem": "include",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "2690:  * This is suitable for passing to set_ptes().",
+      "2691:  *",
+      "2692:  * Return: A page table entry suitable for mapping this folio.",
+      "2693:  */",
+      "2694: static inline pte_t folio_mk_pte(const struct folio *folio, pgprot_t pgprot)",
+      "2695: {",
+      "2696: \treturn pfn_pte(folio_pfn(folio), pgprot);",
+      "2697: }",
+      "2698: ",
+      "2699: #ifdef CONFIG_TRANSPARENT_HUGEPAGE",
+      "2700: /**"
+     ]
+    },
+    {
+     "file": "mm/memory.c",
+     "line": 2837,
+     "func": "insert_pfn",
+     "subsystem": "mm",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "!pte",
+       "kind": "提前返回",
+       "vars": [
+        "pte"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!pte_none(entry)",
+       "kind": "提前返回",
+       "vars": [
+        "entry"
+       ],
+       "reassigned": [
+        "entry"
+       ]
+      }
+     ],
+     "snippet": [
+      "2831: \t\t\t\tupdate_mmu_cache(vma, addr, pte);",
+      "2832: \t\t}",
+      "2833: \t\tgoto out_unlock;",
+      "2834: \t}",
+      "2835: ",
+      "2836: \t/* Ok, finally just insert the thing.. */",
+      "2837: \tentry = pte_mkspecial(pfn_pte(pfn, prot));",
+      "2838: ",
+      "2839: \tif (mkwrite) {",
+      "2840: \t\tentry = pte_mkyoung(entry);",
+      "2841: \t\tentry = maybe_mkwrite(pte_mkdirty(entry), vma);"
+     ]
+    },
+    {
+     "file": "mm/memory.c",
+     "line": 3060,
+     "func": "remap_pte_range",
+     "subsystem": "mm",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "!pfn_modify_allowed(pfn, prot)",
+       "kind": "提前返回",
+       "vars": [
+        "pfn",
+        "prot"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!pte",
+       "kind": "提前返回",
+       "vars": [
+        "pte"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "3054: \tdo {",
+      "3055: \t\tBUG_ON(!pte_none(ptep_get(pte)));",
+      "3056: \t\tif (!pfn_modify_allowed(pfn, prot)) {",
+      "3057: \t\t\terr = -EACCES;",
+      "3058: \t\t\tbreak;",
+      "3059: \t\t}",
+      "3060: \t\tset_pte_at(mm, addr, pte, pte_mkspecial(pfn_pte(pfn, prot)));",
+      "3061: \t\tpfn++;",
+      "3062: \t} while (pte++, addr += PAGE_SIZE, addr != end);",
+      "3063: \tlazy_mmu_mode_disable();",
+      "3064: \tpte_unmap_unlock(mapped_pte, ptl);"
+     ]
+    },
+    {
+     "file": "mm/memory.c",
+     "line": 5450,
+     "func": "do_anonymous_page",
+     "subsystem": "mm",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "!(vmf->flags & FAULT_FLAG_WRITE) &&\n\t\t\t!mm_forbids_zeropage(vma->vm_mm)",
+       "kind": "包住（then）",
+       "vars": [
+        "vmf"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "vma->vm_flags & VM_SHARED",
+       "kind": "提前返回",
+       "vars": [
+        "vma"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "pte_alloc(vma->vm_mm, vmf->pmd)",
+       "kind": "提前返回",
+       "vars": [
+        "vma",
+        "vmf"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "5444: \tif (pte_alloc(vma->vm_mm, vmf->pmd))",
+      "5445: \t\treturn VM_FAULT_OOM;",
+      "5446: ",
+      "5447: \t/* Use the zero-page for reads */",
+      "5448: \tif (!(vmf->flags & FAULT_FLAG_WRITE) &&",
+      "5449: \t\t\t!mm_forbids_zeropage(vma->vm_mm)) {",
+      "5450: \t\tentry = pte_mkspecial(pfn_pte(zero_pfn(vmf->address),",
+      "5451: \t\t\t\t\t\tvma->vm_page_prot));",
+      "5452: \t\tvmf->pte = pte_offset_map_lock(vma->vm_mm, vmf->pmd,",
+      "5453: \t\t\t\tvmf->address, &vmf->ptl);",
+      "5454: \t\tif (!vmf->pte)"
+     ]
+    },
+    {
+     "file": "mm/userfaultfd.c",
+     "line": 667,
+     "func": "mfill_atomic_pte_zeropage",
+     "subsystem": "mm",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "mm_forbids_zeropage(dst_vma->vm_mm) ||\n\t    (dst_vma->vm_flags & VM_SHARED)",
+       "kind": "提前返回",
+       "vars": [
+        "dst_vma"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "661: \tint ret;",
+      "662: ",
+      "663: \tif (mm_forbids_zeropage(dst_vma->vm_mm) ||",
+      "664: \t    (dst_vma->vm_flags & VM_SHARED))",
+      "665: \t\treturn mfill_atomic_pte_zeroed_folio(state);",
+      "666: ",
+      "667: \t_dst_pte = pte_mkspecial(pfn_pte(zero_pfn(dst_addr),",
+      "668: \t\t\t\t\t dst_vma->vm_page_prot));",
+      "669: \tret = -EAGAIN;",
+      "670: \tdst_pte = pte_offset_map_lock(dst_vma->vm_mm, dst_pmd, dst_addr, &ptl);",
+      "671: \tif (!dst_pte)"
+     ]
+    },
+    {
+     "file": "mm/userfaultfd.c",
+     "line": 1479,
+     "func": "move_zeropage_pte",
+     "subsystem": "mm",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "!is_pte_pages_stable(dst_pte, src_pte, orig_dst_pte, orig_src_pte,\n\t\t\t\t dst_pmd, dst_pmdval)",
+       "kind": "提前返回",
+       "vars": [
+        "dst_pmd",
+        "dst_pmdval",
+        "dst_pte",
+        "orig_dst_pte",
+        "orig_src_pte",
+        "src_pte"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "1473: \tif (!is_pte_pages_stable(dst_pte, src_pte, orig_dst_pte, orig_src_pte,",
+      "1474: \t\t\t\t dst_pmd, dst_pmdval)) {",
+      "1475: \t\tdouble_pt_unlock(dst_ptl, src_ptl);",
+      "1476: \t\treturn -EAGAIN;",
+      "1477: \t}",
+      "1478: ",
+      "1479: \tzero_pte = pte_mkspecial(pfn_pte(zero_pfn(dst_addr),",
+      "1480: \t\t\t\t\t dst_vma->vm_page_prot));",
+      "1481: ",
+      "1482: \t/* Re-arm RWP on the moved PTE if dst_vma is RWP-registered. */",
+      "1483: \tif (userfaultfd_rwp(dst_vma)) {"
+     ]
+    },
+    {
+     "file": "mm/vmalloc.c",
+     "line": 127,
+     "func": "vmap_pte_range",
+     "subsystem": "mm",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "size != PAGE_SIZE",
+       "kind": "包住（then）",
+       "vars": [
+        "size"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "WARN_ON_ONCE(!PAGE_ALIGNED(end - addr))",
+       "kind": "提前返回",
+       "vars": [
+        "__flags",
+        "__ret_warn_on",
+        "addr",
+        "end"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!pte",
+       "kind": "提前返回",
+       "vars": [
+        "pte"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "121: \t\t\tBUG();",
+      "122: \t\t}",
+      "123: ",
+      "124: #ifdef CONFIG_HUGETLB_PAGE",
+      "125: \t\tsize = arch_vmap_pte_range_map_size(addr, end, pfn, max_page_shift);",
+      "126: \t\tif (size != PAGE_SIZE) {",
+      "127: \t\t\tpte_t entry = pfn_pte(pfn, prot);",
+      "128: ",
+      "129: \t\t\tentry = arch_make_huge_pte(entry, ilog2(size), 0);",
+      "130: \t\t\tset_huge_pte_at(&init_mm, addr, pte, entry, size);",
+      "131: \t\t\tpfn += PFN_DOWN(size);"
+     ]
+    },
+    {
+     "file": "mm/vmalloc.c",
+     "line": 135,
+     "func": "vmap_pte_range",
+     "subsystem": "mm",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "size != PAGE_SIZE",
+       "kind": "提前返回",
+       "vars": [
+        "size"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "WARN_ON_ONCE(!PAGE_ALIGNED(end - addr))",
+       "kind": "提前返回",
+       "vars": [
+        "__flags",
+        "__ret_warn_on",
+        "addr",
+        "end"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!pte",
+       "kind": "提前返回",
+       "vars": [
+        "pte"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "129: \t\t\tentry = arch_make_huge_pte(entry, ilog2(size), 0);",
+      "130: \t\t\tset_huge_pte_at(&init_mm, addr, pte, entry, size);",
+      "131: \t\t\tpfn += PFN_DOWN(size);",
+      "132: \t\t\tcontinue;",
+      "133: \t\t}",
+      "134: #endif",
+      "135: \t\tset_pte_at(&init_mm, addr, pte, pfn_pte(pfn, prot));",
+      "136: \t\tpfn++;",
+      "137: \t} while (pte += PFN_DOWN(size), addr += size, addr != end);",
+      "138: ",
+      "139: \tlazy_mmu_mode_disable();"
+     ]
+    },
+    {
+     "file": "mm/vmalloc.c",
+     "line": 3617,
+     "func": "vmap_pfn_apply",
+     "subsystem": "mm",
+     "builds": [
+      "x86_64"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "WARN_ON_ONCE(pfn_valid(pfn))",
+       "kind": "提前返回",
+       "vars": [
+        "__flags",
+        "__ret_warn_on",
+        "pfn"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "3611: \tunsigned long pfn = data->pfns[data->idx];",
+      "3612: \tpte_t ptent;",
+      "3613: ",
+      "3614: \tif (WARN_ON_ONCE(pfn_valid(pfn)))",
+      "3615: \t\treturn -EINVAL;",
+      "3616: ",
+      "3617: \tptent = pte_mkspecial(pfn_pte(pfn, data->prot));",
+      "3618: \tset_pte_at(&init_mm, addr, pte, ptent);",
+      "3619: ",
+      "3620: \tdata->idx++;",
+      "3621: \treturn 0;"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F32",
+   "iface": "virt_to_phys",
+   "slots": [
+    0
+   ],
+   "premise_anchors": [
+    {
+     "origin": "arch/powerpc/include/asm/io.h:862:virt_to_phys",
+     "line": 863,
+     "receiver_arch": "powerpc",
+     "receiver_file": "arch/powerpc/include/asm/io.h",
+     "slot": 0,
+     "raw_cond": "IS_ENABLED(CONFIG_DEBUG_VIRTUAL) && !virt_addr_valid(address)",
+     "trigger_action": "仅告警后可能继续(WARN_ON)",
+     "required_cond": "!(IS_ENABLED(CONFIG_DEBUG_VIRTUAL) && !virt_addr_valid(address))",
+     "polarity_status": "告警期望（可能继续）",
+     "snippet": [
+      "858: #define mmio_insb(addr, dst, count)\treadsb(addr, dst, count)",
+      "859: #define mmio_insw(addr, dst, count)\treadsw(addr, dst, count)",
+      "860: #define mmio_insl(addr, dst, count)\treadsl(addr, dst, count)",
+      "861: #define mmio_outsb(addr, src, count)\twritesb(addr, src, count)",
+      "862: #define mmio_outsw(addr, src, count)\twritesw(addr, src, count)",
+      "863: #define mmio_outsl(addr, src, count)\twritesl(addr, src, count)",
+      "864: ",
+      "865: /**",
+      "866:  *\tvirt_to_phys\t-\tmap virtual addresses to physical",
+      "867:  *\t@address: address to remap",
+      "868:  *",
+      "869:  *\tThe returned physical address is the physical (CPU) mapping for"
+     ]
+    }
+   ],
+   "other_arch_impls": [
+    {
+     "arch": "arm",
+     "file": "arch/arm/include/asm/memory.h",
+     "line": 314,
+     "snippet": [
+      "314: {",
+      "315: \treturn __virt_to_phys((unsigned long)(x));",
+      "316: }",
+      "317: ",
+      "318: #define phys_to_virt phys_to_virt",
+      "319: static inline void *phys_to_virt(phys_addr_t x)",
+      "320: {",
+      "321: \treturn (void *)__phys_to_virt(x);",
+      "322: }",
+      "323: ",
+      "324: /*",
+      "325:  * Drivers should NOT use these either.",
+      "326:  */",
+      "327: #define __pa(x)\t\t\t__virt_to_phys((unsigned long)(x))",
+      "328: #define __pa_symbol(x)\t\t__phys_addr_symbol(RELOC_HIDE((unsigned long)(x), 0))",
+      "329: #define __va(x)\t\t\t((void *)__phys_to_virt((phys_addr_t)(x)))",
+      "330: #define pfn_to_kaddr(pfn)\t__va((phys_addr_t)(pfn) << PAGE_SHIFT)",
+      "331: "
+     ]
+    },
+    {
+     "arch": "arm64",
+     "file": "arch/arm64/include/asm/memory.h",
+     "line": 368,
+     "snippet": [
+      "368: {",
+      "369: \treturn __virt_to_phys((unsigned long)(x));",
+      "370: }",
+      "371: ",
+      "372: #define phys_to_virt phys_to_virt",
+      "373: static inline void *phys_to_virt(phys_addr_t x)",
+      "374: {",
+      "375: \treturn (void *)(__phys_to_virt(x));",
+      "376: }",
+      "377: ",
+      "378: /* Needed already here for resolving __phys_to_pfn() in virt_to_pfn() */",
+      "379: #include <asm-generic/memory_model.h>",
+      "380: ",
+      "381: static inline unsigned long virt_to_pfn(const void *kaddr)",
+      "382: {",
+      "383: \treturn __phys_to_pfn(virt_to_phys(kaddr));",
+      "384: }",
+      "385: "
+     ]
+    },
+    {
+     "arch": "x86",
+     "file": "arch/x86/include/asm/io.h",
+     "line": 130,
+     "snippet": [
+      "130: {",
+      "131: \treturn __pa(address);",
+      "132: }",
+      "133: #define virt_to_phys virt_to_phys",
+      "134: ",
+      "135: /**",
+      "136:  *\tphys_to_virt\t-\tmap physical address to virtual",
+      "137:  *\t@address: address to remap",
+      "138:  *",
+      "139:  *\tThe returned virtual address is a current CPU mapping for",
+      "140:  *\tthe memory address given. It is only valid to use this function on",
+      "141:  *\taddresses that have a kernel mapping",
+      "142:  *",
+      "143:  *\tThis function does not handle bus mappings for DMA transfers. In",
+      "144:  *\talmost all conceivable cases a device driver should not be using",
+      "145:  *\tthis function",
+      "146:  */",
+      "147: "
+     ]
+    }
+   ],
+   "caller_sites_total": 7,
+   "caller_sites": [
+    {
+     "file": "drivers/iommu/iommu-pages.c",
+     "line": 168,
+     "func": "iommu_pages_start_incoherent",
+     "subsystem": "drivers",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "dma_mapping_error(dma_dev, dma)",
+       "kind": "提前返回",
+       "vars": [
+        "dma",
+        "dma_dev"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!IOMMU_PAGES_USE_DMA_API",
+       "kind": "包住（else）",
+       "vars": [],
+       "reassigned": []
+      },
+      {
+       "cond": "WARN_ON(iopt->incoherent)",
+       "kind": "提前返回",
+       "vars": [
+        "__ret_warn_on",
+        "iopt"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "162: ",
+      "163: \t\t/*",
+      "164: \t\t * The DMA API is not allowed to do anything other than DMA",
+      "165: \t\t * direct. It would be nice to also check",
+      "166: \t\t * dev_is_dma_coherent(dma_dev));",
+      "167: \t\t */",
+      "168: \t\tif (WARN_ON(dma != virt_to_phys(virt))) {",
+      "169: \t\t\tdma_unmap_single(dma_dev, dma, ioptdesc_mem_size(iopt),",
+      "170: \t\t\t\t\t DMA_TO_DEVICE);",
+      "171: \t\t\treturn -EOPNOTSUPP;",
+      "172: \t\t}"
+     ]
+    },
+    {
+     "file": "drivers/iommu/iommu-pages.h",
+     "line": 140,
+     "func": "iommu_pages_flush_incoherent",
+     "subsystem": "drivers",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "134: #include <linux/dma-mapping.h>",
+      "135: ",
+      "136: static inline void iommu_pages_flush_incoherent(struct device *dma_dev,",
+      "137: \t\t\t\t\t\tvoid *virt, size_t offset,",
+      "138: \t\t\t\t\t\tsize_t len)",
+      "139: {",
+      "140: \tdma_sync_single_for_device(dma_dev, virt_to_phys(virt) + offset, len,",
+      "141: \t\t\t\t   DMA_TO_DEVICE);",
+      "142: }",
+      "143: void iommu_pages_stop_incoherent_list(struct iommu_pages_list *list,",
+      "144: \t\t\t\t      struct device *dma_dev);"
+     ]
+    },
+    {
+     "file": "drivers/usb/core/devio.c",
+     "line": 280,
+     "func": "usbdev_mmap",
+     "subsystem": "drivers",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "dma_handle == DMA_MAPPING_ERROR",
+       "kind": "包住（then）",
+       "vars": [
+        "dma_handle"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!(file->f_mode & FMODE_WRITE)",
+       "kind": "提前返回",
+       "vars": [
+        "file"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "ret",
+       "kind": "提前返回",
+       "vars": [
+        "ret"
+       ],
+       "reassigned": [
+        "ret"
+       ]
+      },
+      {
+       "cond": "!usbm",
+       "kind": "提前返回",
+       "vars": [
+        "usbm"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!mem",
+       "kind": "提前返回",
+       "vars": [
+        "mem"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "274: \t * whether we are in such cases, and then use remap_pfn_range (or",
+      "275: \t * dma_mmap_coherent) to map normal (or DMA) pages into the user",
+      "276: \t * space, respectively.",
+      "277: \t */",
+      "278: \tif (dma_handle == DMA_MAPPING_ERROR) {",
+      "279: \t\tif (remap_pfn_range(vma, vma->vm_start,",
+      "280: \t\t\t\t    virt_to_phys(usbm->mem) >> PAGE_SHIFT,",
+      "281: \t\t\t\t    size, vma->vm_page_prot) < 0) {",
+      "282: \t\t\tdec_usb_memory_use_count(usbm, &usbm->vma_use_count);",
+      "283: \t\t\treturn -EAGAIN;",
+      "284: \t\t}"
+     ]
+    },
+    {
+     "file": "kernel/dma/swiotlb.c",
+     "line": 637,
+     "func": "swiotlb_init_late",
+     "subsystem": "kernel",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "io_tlb_default_mem.nslabs",
+       "kind": "提前返回",
+       "vars": [
+        "io_tlb_default_mem"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "swiotlb_force_disable",
+       "kind": "提前返回",
+       "vars": [
+        "swiotlb_force_disable"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!vstart",
+       "kind": "提前返回",
+       "vars": [
+        "vstart"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "rc",
+       "kind": "提前返回",
+       "vars": [
+        "rc"
+       ],
+       "reassigned": [
+        "rc"
+       ]
+      },
+      {
+       "cond": "!mem->areas",
+       "kind": "提前返回",
+       "vars": [
+        "mem"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!mem->slots",
+       "kind": "提前返回",
+       "vars": [
+        "mem"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "631: \t\tif (rc) {",
+      "632: \t\t\tleak_pages = true;",
+      "633: \t\t\tgoto error_decrypt;",
+      "634: \t\t}",
+      "635: \t}",
+      "636: ",
+      "637: \tswiotlb_init_io_tlb_pool(mem, virt_to_phys(vstart), vstart, nslabs, true,",
+      "638: \t\t\t\t nareas);",
+      "639: \tadd_mem_pool(&io_tlb_default_mem, mem);",
+      "640: ",
+      "641: \tswiotlb_print_info();"
+     ]
+    },
+    {
+     "file": "mm/memblock.c",
+     "line": 1575,
+     "func": "memblock_alloc_range_nid",
+     "subsystem": "mm",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "WARN_ON_ONCE(slab_is_available())",
+       "kind": "包住（then）",
+       "vars": [
+        "__ret_warn_on"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "1569: \t * this moment memblock may be deinitialized already and its",
+      "1570: \t * internal data may be destroyed (after execution of memblock_free_all)",
+      "1571: \t */",
+      "1572: \tif (WARN_ON_ONCE(slab_is_available())) {",
+      "1573: \t\tvoid *vaddr = kzalloc_node(size, GFP_NOWAIT, nid);",
+      "1574: ",
+      "1575: \t\treturn vaddr ? virt_to_phys(vaddr) : 0;",
+      "1576: \t}",
+      "1577: ",
+      "1578: \tif (!align) {",
+      "1579: \t\t/* Can't use WARNs this early in boot on powerpc */"
+     ]
+    },
+    {
+     "file": "mm/sparse-vmemmap.c",
+     "line": 391,
+     "func": "vmemmap_set_pmd",
+     "subsystem": "mm",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [],
+     "snippet": [
+      "385: }",
+      "386: #endif",
+      "387: ",
+      "388: void __weak __meminit vmemmap_set_pmd(pmd_t *pmd, void *p, int node,",
+      "389: \t\t\t\t      unsigned long addr, unsigned long next)",
+      "390: {",
+      "391: \tWARN_ON_ONCE(!pmd_set_huge(pmd, virt_to_phys(p), PAGE_KERNEL));",
+      "392: }",
+      "393: ",
+      "394: int __weak __meminit vmemmap_check_pmd(pmd_t *pmd, int node,",
+      "395: \t\t\t\t       unsigned long addr, unsigned long next)"
+     ]
+    },
+    {
+     "file": "net/core/tso.c",
+     "line": 190,
+     "func": "tso_dma_map_init",
+     "subsystem": "net",
+     "builds": [
+      "powerpc"
+     ],
+     "guards_recorded": [
+      {
+       "cond": "linear_len",
+       "kind": "包住（then）",
+       "vars": [
+        "linear_len"
+       ],
+       "reassigned": []
+      },
+      {
+       "cond": "!total_len",
+       "kind": "提前返回",
+       "vars": [
+        "total_len"
+       ],
+       "reassigned": []
+      }
+     ],
+     "snippet": [
+      "184: \tmemset(&map->iova_state, 0, sizeof(map->iova_state));",
+      "185: ",
+      "186: \tif (!total_len)",
+      "187: \t\treturn 0;",
+      "188: ",
+      "189: \tif (linear_len)",
+      "190: \t\tphys = virt_to_phys(skb->data + hdr_len);",
+      "191: \telse",
+      "192: \t\tphys = skb_frag_phys(&skb_shinfo(skb)->frags[0]);",
+      "193: ",
+      "194: \tif (tso_dma_iova_try(dev, map, phys, linear_len, total_len, &offset)) {"
+     ]
+    }
+   ]
+  }
+ ],
+ "large_cluster_context": {
+  "iface": "arch_local_irq_restore",
+  "origin": "arch/powerpc/include/asm/hw_irq.h:134:irq_soft_mask_set",
+  "line": 150,
+  "raw_cond": "mask && !(mask & IRQS_DISABLED)",
+  "required_cond": "!(mask && !(mask & IRQS_DISABLED))",
+  "trigger_action": "仅告警后可能继续(WARN_ON)",
+  "polarity_status": "告警期望（可能继续）",
+  "snippet": [
+   "145: \t * This could be changed, but it will require partial",
+   "146: \t * unmasks to be replayed, among other things. For now, take",
+   "147: \t * the simple approach.",
+   "148: \t */",
+   "149: \tif (IS_ENABLED(CONFIG_PPC_IRQ_SOFT_MASK_DEBUG))",
+   "150: \t\tWARN_ON(mask && !(mask & IRQS_DISABLED));",
+   "151: ",
+   "152: \tasm volatile(",
+   "153: \t\t\"stb %0,%1(13)\"",
+   "154: \t\t:",
+   "155: \t\t: \"r\" (mask),",
+   "156: \t\t  \"i\" (offsetof(struct paca_struct, irq_soft_mask))"
+  ],
+  "other_arch_impls": [
+   {
+    "arch": "arm",
+    "file": "arch/arm/include/asm/irqflags.h",
+    "line": 170,
+    "snippet": [
+     "170: {",
+     "171: \tasm volatile(",
+     "172: \t\t\"\tmsr\t\" IRQMASK_REG_NAME_W \", %0\t@ local_irq_restore\"",
+     "173: \t\t:",
+     "174: \t\t: \"r\" (flags)",
+     "175: \t\t: \"memory\", \"cc\");",
+     "176: }",
+     "177: ",
+     "178: #define arch_irqs_disabled_flags arch_irqs_disabled_flags",
+     "179: static inline int arch_irqs_disabled_flags(unsigned long flags)",
+     "180: {",
+     "181: \treturn flags & IRQMASK_I_BIT;",
+     "182: }",
+     "183: ",
+     "184: #include <asm-generic/irqflags.h>",
+     "185: ",
+     "186: #endif /* ifdef __KERNEL__ */",
+     "187: #endif /* ifndef __ASM_ARM_IRQFLAGS_H */"
+    ]
+   },
+   {
+    "arch": "arm64",
+    "file": "arch/arm64/include/asm/irqflags.h",
+    "line": 191,
+    "snippet": [
+     "191: {",
+     "192: \tif (system_uses_irq_prio_masking()) {",
+     "193: \t\t__pmr_local_irq_restore(flags);",
+     "194: \t} else {",
+     "195: \t\t__daif_local_irq_restore(flags);",
+     "196: \t}",
+     "197: }",
+     "198: ",
+     "199: #endif /* __ASM_IRQFLAGS_H */"
+    ]
+   },
+   {
+    "arch": "riscv",
+    "file": "arch/riscv/include/asm/irqflags.h",
+    "line": 50,
+    "snippet": [
+     "50: {",
+     "51: \tcsr_set(CSR_STATUS, flags & SR_IE);",
+     "52: }",
+     "53: ",
+     "54: #endif /* _ASM_RISCV_IRQFLAGS_H */"
+    ]
+   },
+   {
+    "arch": "x86",
+    "file": "arch/x86/include/asm/irqflags.h",
+    "line": 157,
+    "snippet": [
+     "157: {",
+     "158: \tif (!arch_irqs_disabled_flags(flags))",
+     "159: \t\tarch_local_irq_enable();",
+     "160: }",
+     "161: #endif /* !__ASSEMBLER__ */",
+     "162: ",
+     "163: #endif"
+    ]
+   }
+  ]
+ },
+ "large_cluster_samples": [
+  {
+   "id": "L01",
+   "iface": "arch_local_irq_restore",
+   "slot": 0,
+   "subsystem": "net",
+   "file": "net/ipv4/tcp_minisocks.c",
+   "line": 889,
+   "func": "tcp_check_req",
+   "build": "powerpc",
+   "guards_recorded": [
+    {
+     "cond": "flg & (TCP_FLAG_RST|TCP_FLAG_SYN)",
+     "kind": "包住（then）",
+     "vars": [
+      "flg"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "TCP_SKB_CB(skb)->seq == tcp_rsk(req)->rcv_isn &&\n\t    flg == TCP_FLAG_SYN &&\n\t    !paws_reject",
+     "kind": "提前返回",
+     "vars": [
+      "flg",
+      "paws_reject",
+      "req",
+      "skb"
+     ],
+     "reassigned": [
+      "flg"
+     ]
+    },
+    {
+     "cond": "(flg & TCP_FLAG_ACK) && !(flg & TCP_FLAG_RST) && !fastopen &&\n\t    (TCP_SKB_CB(skb)->ack_seq !=\n\t   ",
+     "kind": "提前返回",
+     "vars": [
+      "fastopen",
+      "flg",
+      "req",
+      "skb"
+     ],
+     "reassigned": [
+      "flg"
+     ]
+    },
+    {
+     "cond": "paws_reject || tsecr_reject ||\n\t    !tcp_in_window(TCP_SKB_CB(skb)->seq,\n\t\t\t   TCP_SKB_CB(skb)->end_",
+     "kind": "提前返回",
+     "vars": [
+      "paws_reject",
+      "req",
+      "skb",
+      "tsecr_reject"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "(flg & TCP_FLAG_RST) &&\n\t    TCP_SKB_CB(skb)->seq != tcp_rsk(req)->rcv_nxt",
+     "kind": "提前返回",
+     "vars": [
+      "flg",
+      "req",
+      "skb"
+     ],
+     "reassigned": []
+    }
+   ],
+   "snippet": [
+    "883: \t}",
+    "884: ",
+    "885: \t/* RFC793: \"second check the RST bit\" and",
+    "886: \t *\t   \"fourth, check the SYN bit\"",
+    "887: \t */",
+    "888: \tif (flg & (TCP_FLAG_RST|TCP_FLAG_SYN)) {",
+    "889: \t\tTCP_INC_STATS(sock_net(sk), TCP_MIB_ATTEMPTFAILS);",
+    "890: \t\tgoto embryonic_reset;",
+    "891: \t}",
+    "892: ",
+    "893: \t/* ACK sequence verified above, just make sure ACK is"
+   ]
+  },
+  {
+   "id": "L02",
+   "iface": "arch_local_irq_restore",
+   "slot": 0,
+   "subsystem": "block",
+   "file": "block/bio.c",
+   "line": 1845,
+   "func": "__bio_complete_in_task",
+   "build": "powerpc",
+   "guards_recorded": [],
+   "snippet": [
+    "1839: \tbool was_empty;",
+    "1840: ",
+    "1841: \tlocal_irq_save(flags);",
+    "1842: \tbatch = this_cpu_ptr(&bio_complete_batch);",
+    "1843: \twas_empty = bio_list_empty(&batch->list);",
+    "1844: \tbio_list_add(&batch->list, bio);",
+    "1845: \tlocal_irq_restore(flags);",
+    "1846: ",
+    "1847: \tif (was_empty)",
+    "1848: \t\tqueue_work_on(batch->cpu, bio_complete_wq, &batch->work);",
+    "1849: }"
+   ]
+  },
+  {
+   "id": "L03",
+   "iface": "arch_local_irq_restore",
+   "slot": 0,
+   "subsystem": "lib",
+   "file": "lib/irq_poll.c",
+   "line": 39,
+   "func": "irq_poll_sched",
+   "build": "powerpc",
+   "guards_recorded": [
+    {
+     "cond": "test_bit(IRQ_POLL_F_DISABLE, &iop->state)",
+     "kind": "提前返回",
+     "vars": [
+      "iop"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "test_and_set_bit(IRQ_POLL_F_SCHED, &iop->state)",
+     "kind": "提前返回",
+     "vars": [
+      "iop"
+     ],
+     "reassigned": []
+    }
+   ],
+   "snippet": [
+    "33: \tif (test_and_set_bit(IRQ_POLL_F_SCHED, &iop->state))",
+    "34: \t\treturn;",
+    "35: ",
+    "36: \tlocal_irq_save(flags);",
+    "37: \tlist_add_tail(&iop->list, this_cpu_ptr(&blk_cpu_iopoll));",
+    "38: \traise_softirq_irqoff(IRQ_POLL_SOFTIRQ);",
+    "39: \tlocal_irq_restore(flags);",
+    "40: }",
+    "41: EXPORT_SYMBOL(irq_poll_sched);",
+    "42: ",
+    "43: /**"
+   ]
+  },
+  {
+   "id": "L04",
+   "iface": "arch_local_irq_restore",
+   "slot": 0,
+   "subsystem": "mm",
+   "file": "mm/vmstat.c",
+   "line": 720,
+   "func": "dec_zone_page_state",
+   "build": "powerpc",
+   "guards_recorded": [],
+   "snippet": [
+    "714: void dec_zone_page_state(struct page *page, enum zone_stat_item item)",
+    "715: {",
+    "716: \tunsigned long flags;",
+    "717: ",
+    "718: \tlocal_irq_save(flags);",
+    "719: \t__dec_zone_page_state(page, item);",
+    "720: \tlocal_irq_restore(flags);",
+    "721: }",
+    "722: EXPORT_SYMBOL(dec_zone_page_state);",
+    "723: ",
+    "724: void mod_node_page_state(struct pglist_data *pgdat, enum node_stat_item item,"
+   ]
+  },
+  {
+   "id": "L05",
+   "iface": "arch_local_irq_restore",
+   "slot": 0,
+   "subsystem": "fs",
+   "file": "fs/ext4/mballoc.c",
+   "line": 6301,
+   "func": "ext4_mb_new_blocks",
+   "build": "powerpc",
+   "guards_recorded": [
+    {
+     "cond": "this_cpu_read(discard_pa_seq)",
+     "kind": "包住（else）",
+     "vars": [
+      "discard_pa_seq"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "sbi->s_mount_state & EXT4_FC_REPLAY",
+     "kind": "提前返回",
+     "vars": [
+      "sbi"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "!ac",
+     "kind": "提前返回",
+     "vars": [
+      "ac"
+     ],
+     "reassigned": []
+    }
+   ],
+   "snippet": [
+    "6295: \t\tgoto out;",
+    "6296: \t}",
+    "6297: ",
+    "6298: \text4_mb_initialize_context(ac, ar);",
+    "6299: ",
+    "6300: \tac->ac_op = EXT4_MB_HISTORY_PREALLOC;",
+    "6301: \tseq = this_cpu_read(discard_pa_seq);",
+    "6302: \tif (!ext4_mb_use_preallocated(ac)) {",
+    "6303: \t\tac->ac_op = EXT4_MB_HISTORY_ALLOC;",
+    "6304: \t\text4_mb_normalize_request(ac, ar);",
+    "6305: "
+   ]
+  },
+  {
+   "id": "L06",
+   "iface": "arch_local_irq_restore",
+   "slot": 0,
+   "subsystem": "kernel",
+   "file": "kernel/bpf/queue_stack_maps.c",
+   "line": 156,
+   "func": "__stack_map_get",
+   "build": "powerpc",
+   "guards_recorded": [
+    {
+     "cond": "raw_res_spin_lock_irqsave(&qs->lock, flags)",
+     "kind": "提前返回",
+     "vars": [
+      "__dummy",
+      "__dummy2",
+      "__ret",
+      "flags",
+      "qs"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "queue_stack_map_is_empty(qs)",
+     "kind": "提前返回",
+     "vars": [
+      "qs"
+     ],
+     "reassigned": []
+    }
+   ],
+   "snippet": [
+    "150: \tmemcpy(value, ptr, qs->map.value_size);",
+    "151: ",
+    "152: \tif (delete)",
+    "153: \t\tqs->head = index;",
+    "154: ",
+    "155: out:",
+    "156: \traw_res_spin_unlock_irqrestore(&qs->lock, flags);",
+    "157: \treturn err;",
+    "158: }",
+    "159: ",
+    "160: /* Called from syscall or from eBPF program */"
+   ]
+  }
+ ],
+ "filtered_guard_samples": [
+  {
+   "id": "G01",
+   "iface": "pmdp_invalidate",
+   "slot": 2,
+   "origin": "arch/powerpc/mm/book3s64/pgtable.c:157:pmdp_invalidate",
+   "origin_line": 160,
+   "raw_cond": "!pmd_present(*pmdp)",
+   "required_cond": "pmd_present(*pmdp)",
+   "trigger_action": "仅告警后可能继续(VM_WARN_ON_ONCE)",
+   "caller_file": "fs/proc/task_mmu.c",
+   "caller_line": 1748,
+   "caller_func": "clear_soft_dirty_pmd",
+   "build": "powerpc",
+   "guards_recorded": [
+    {
+     "cond": "pmd_present(pmd)",
+     "kind": "包住（then）",
+     "vars": [
+      "pmd"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "!",
+     "kind": "提前返回",
+     "vars": [],
+     "reassigned": []
+    }
+   ],
+   "caller_snippet": [
+    "1740: {",
+    "1741: \tpmd_t old, pmd = *pmdp;",
+    "1742: ",
+    "1743: \tif (!pgtable_supports_soft_dirty())",
+    "1744: \t\treturn;",
+    "1745: ",
+    "1746: \tif (pmd_present(pmd)) {",
+    "1747: \t\t/* See comment in change_huge_pmd() */",
+    "1748: \t\told = pmdp_invalidate(vma, addr, pmdp);",
+    "1749: \t\tif (pmd_dirty(old))",
+    "1750: \t\t\tpmd = pmd_mkdirty(pmd);",
+    "1751: \t\tif (pmd_young(old))",
+    "1752: \t\t\tpmd = pmd_mkyoung(pmd);"
+   ],
+   "premise_snippet": [
+    "157: {",
+    "158: \tpmd_t old_pmd;",
+    "159: ",
+    "160: \tVM_WARN_ON_ONCE(!pmd_present(*pmdp));",
+    "161: \told_pmd = __pmd(pmd_hugepage_update(vma->vm_mm, address, pmdp, _PAGE_PRESENT, _PAGE_INVALID));",
+    "162: \tflush_pmd_tlb_range(vma, address, address + HPAGE_PMD_SIZE);",
+    "163: \tpage_table_check_pmd_clear(vma->vm_mm, address, old_pmd);",
+    "164: "
+   ]
+  },
+  {
+   "id": "G02",
+   "iface": "pmdp_collapse_flush",
+   "slot": 1,
+   "origin": "mm/pgtable-generic.c:223:pmdp_collapse_flush",
+   "origin_line": 230,
+   "raw_cond": "address & ~HPAGE_PMD_MASK",
+   "required_cond": "(address & ~HPAGE_PMD_MASK) == 0",
+   "trigger_action": "硬断言中止(VM_BUG_ON)",
+   "caller_file": "mm/khugepaged.c",
+   "caller_line": 2196,
+   "caller_func": "retract_page_tables",
+   "build": "arm64",
+   "guards_recorded": [
+    {
+     "cond": "likely(file_backed_vma_is_retractable(vma))",
+     "kind": "包住（then）",
+     "vars": [
+      "vma"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "addr & ~HPAGE_PMD_MASK ||\n\t\t    vma->vm_end < addr + HPAGE_PMD_SIZE",
+     "kind": "提前返回",
+     "vars": [
+      "addr",
+      "vma"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "find_pmd_or_thp_or_none(mm, addr, &pmd) != SCAN_SUCCEED",
+     "kind": "提前返回",
+     "vars": [
+      "addr",
+      "mm",
+      "pmd"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "collapse_test_exit(mm)",
+     "kind": "提前返回",
+     "vars": [
+      "mm"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "!file_backed_vma_is_retractable(vma)",
+     "kind": "提前返回",
+     "vars": [
+      "vma"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "check_pmd_state(pmd) != SCAN_SUCCEED",
+     "kind": "提前返回",
+     "vars": [
+      "pmd"
+     ],
+     "reassigned": []
+    }
+   ],
+   "caller_snippet": [
+    "2188: \t\t * remain empty; and we have already skipped anon_vma and",
+    "2189: \t\t * userfaultfd_wp() vmas.  But since the mmap_lock is not held,",
+    "2190: \t\t * it is still possible for a racing userfaultfd_ioctl() or",
+    "2191: \t\t * madvise() to have inserted ptes or markers.  Now that we hold",
+    "2192: \t\t * ptlock, repeating the retractable checks protects us from",
+    "2193: \t\t * races against the prior checks.",
+    "2194: \t\t */",
+    "2195: \t\tif (likely(file_backed_vma_is_retractable(vma))) {",
+    "2196: \t\t\tpgt_pmd = pmdp_collapse_flush(vma, addr, pmd);",
+    "2197: \t\t\tpmdp_get_lockless_sync();",
+    "2198: \t\t\tsuccess = true;",
+    "2199: \t\t}",
+    "2200: "
+   ],
+   "premise_snippet": [
+    "227: \t */",
+    "228: \tpmd_t pmd;",
+    "229: ",
+    "230: \tVM_BUG_ON(address & ~HPAGE_PMD_MASK);",
+    "231: \tVM_BUG_ON(pmd_trans_huge(*pmdp));",
+    "232: \tpmd = pmdp_huge_get_and_clear(vma->vm_mm, address, pmdp);",
+    "233: ",
+    "234: \t/* collapse entails shooting down ptes not pmd */"
+   ]
+  },
+  {
+   "id": "G03",
+   "iface": "set_memory_encrypted",
+   "slot": 0,
+   "origin": "arch/powerpc/platforms/pseries/svm.c:42:set_memory_encrypted",
+   "origin_line": 46,
+   "raw_cond": "!PAGE_ALIGNED(addr)",
+   "required_cond": "PAGE_ALIGNED(addr)",
+   "trigger_action": "提前返回错误",
+   "caller_file": "kernel/dma/direct.c",
+   "caller_line": 420,
+   "caller_func": "dma_direct_free",
+   "build": "powerpc",
+   "guards_recorded": [
+    {
+     "cond": "mark_mem_encrypted",
+     "kind": "包住（then）",
+     "vars": [
+      "mark_mem_encrypted"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "((attrs & (DMA_ATTR_NO_KERNEL_MAPPING | __DMA_ATTR_ALLOC_CC_SHARED)) ==\n\t     DMA_ATTR_NO_KERNEL_MAP",
+     "kind": "提前返回",
+     "vars": [
+      "attrs",
+      "dev"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "IS_ENABLED(CONFIG_ARCH_HAS_DMA_ALLOC) &&\n\t    !dev_is_dma_coherent(dev) &&\n\t    !is_swiotlb_for_allo",
+     "kind": "提前返回",
+     "vars": [
+      "dev"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "IS_ENABLED(CONFIG_DMA_GLOBAL_POOL) &&\n\t    !dev_is_dma_coherent(dev)",
+     "kind": "提前返回",
+     "vars": [
+      "dev"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "IS_ENABLED(CONFIG_DMA_COHERENT_POOL) &&\n\t    dma_free_from_pool(dev, cpu_addr, PAGE_ALIGN(size))",
+     "kind": "提前返回",
+     "vars": [
+      "cpu_addr",
+      "dev",
+      "size"
+     ],
+     "reassigned": []
+    }
+   ],
+   "caller_snippet": [
+    "412: \t\tif (IS_ENABLED(CONFIG_ARCH_HAS_DMA_CLEAR_UNCACHED))",
+    "413: \t\t\tarch_dma_clear_uncached(cpu_addr, size);",
+    "414: \t}",
+    "415: ",
+    "416: \tif (mark_mem_encrypted) {",
+    "417: \t\tvoid *lm_addr;",
+    "418: ",
+    "419: \t\tlm_addr = phys_to_virt(phys);",
+    "420: \t\tif (set_memory_encrypted((unsigned long)lm_addr, PFN_UP(size))) {",
+    "421: \t\t\tpr_warn_ratelimited(\"leaking DMA memory that can't be re-encrypted\\n\");",
+    "422: \t\t\treturn;",
+    "423: \t\t}",
+    "424: \t}"
+   ],
+   "premise_snippet": [
+    "43: \tif (!cc_platform_has(CC_ATTR_MEM_ENCRYPT))",
+    "44: \t\treturn 0;",
+    "45: ",
+    "46: \tif (!PAGE_ALIGNED(addr))",
+    "47: \t\treturn -EINVAL;",
+    "48: ",
+    "49: \tuv_unshare_page(PHYS_PFN(__pa(addr)), numpages);",
+    "50: "
+   ]
+  },
+  {
+   "id": "G04",
+   "iface": "pmdp_invalidate",
+   "slot": 2,
+   "origin": "arch/powerpc/mm/book3s64/pgtable.c:157:pmdp_invalidate",
+   "origin_line": 160,
+   "raw_cond": "!pmd_present(*pmdp)",
+   "required_cond": "pmd_present(*pmdp)",
+   "trigger_action": "仅告警后可能继续(VM_WARN_ON_ONCE)",
+   "caller_file": "mm/huge_memory.c",
+   "caller_line": 2412,
+   "caller_func": "madvise_free_huge_pmd",
+   "build": "powerpc",
+   "guards_recorded": [
+    {
+     "cond": "pmd_young(orig_pmd) || pmd_dirty(orig_pmd)",
+     "kind": "包住（then）",
+     "vars": [
+      "orig_pmd"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "!ptl",
+     "kind": "提前返回",
+     "vars": [
+      "ptl"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "is_huge_zero_pmd(orig_pmd)",
+     "kind": "提前返回",
+     "vars": [
+      "orig_pmd"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "unlikely(!pmd_present(orig_pmd))",
+     "kind": "提前返回",
+     "vars": [
+      "orig_pmd"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "folio_maybe_mapped_shared(folio)",
+     "kind": "提前返回",
+     "vars": [
+      "folio"
+     ],
+     "reassigned": []
+    },
+    {
+     "cond": "!folio_trylock(folio)",
+     "kind": "提前返回",
+     "vars": [
+      "folio"
+     ],
+     "reassigned": []
+    }
+   ],
+   "caller_snippet": [
+    "2404: \t\tgoto out_unlocked;",
+    "2405: \t}",
+    "2406: ",
+    "2407: \tif (folio_test_dirty(folio))",
+    "2408: \t\tfolio_clear_dirty(folio);",
+    "2409: \tfolio_unlock(folio);",
+    "2410: ",
+    "2411: \tif (pmd_young(orig_pmd) || pmd_dirty(orig_pmd)) {",
+    "2412: \t\tpmdp_invalidate(vma, addr, pmd);",
+    "2413: \t\torig_pmd = pmd_mkold(orig_pmd);",
+    "2414: \t\torig_pmd = pmd_mkclean(orig_pmd);",
+    "2415: ",
+    "2416: \t\tset_pmd_at(mm, addr, pmd, orig_pmd);"
+   ],
+   "premise_snippet": [
+    "157: {",
+    "158: \tpmd_t old_pmd;",
+    "159: ",
+    "160: \tVM_WARN_ON_ONCE(!pmd_present(*pmdp));",
+    "161: \told_pmd = __pmd(pmd_hugepage_update(vma->vm_mm, address, pmdp, _PAGE_PRESENT, _PAGE_INVALID));",
+    "162: \tflush_pmd_tlb_range(vma, address, address + HPAGE_PMD_SIZE);",
+    "163: \tpage_table_check_pmd_clear(vma->vm_mm, address, old_pmd);",
+    "164: "
+   ]
+  },
+  {
+   "id": "G05",
+   "iface": "pmdp_invalidate",
+   "slot": 2,
+   "origin": "arch/powerpc/mm/book3s64/pgtable.c:157:pmdp_invalidate",
+   "origin_line": 160,
+   "raw_cond": "!pmd_present(*pmdp)",
+   "required_cond": "pmd_present(*pmdp)",
+   "trigger_action": "仅告警后可能继续(VM_WARN_ON_ONCE)",
+   "caller_file": "mm/rmap.c",
+   "caller_line": 1164,
+   "caller_func": "page_vma_mkclean_one",
+   "build": "powerpc",
+   "guards_recorded": [
+    {
+     "cond": "!pmd_present(entry)",
+     "kind": "提前返回",
+     "vars": [
+      "entry"
+     ],
+     "reassigned": [
+      "entry"
+     ]
+    },
+    {
+     "cond": "!pmd_dirty(entry) && !pmd_write(entry)",
+     "kind": "提前返回",
+     "vars": [
+      "entry"
+     ],
+     "reassigned": [
+      "entry"
+     ]
+    },
+    {
+     "cond": "pvmw->pte",
+     "kind": "包住（else）",
+     "vars": [
+      "pvmw"
+     ],
+     "reassigned": []
+    }
+   ],
+   "caller_snippet": [
+    "1156: \t\t\t */",
+    "1157: \t\t\tif (!pmd_present(entry))",
+    "1158: \t\t\t\tcontinue;",
+    "1159: \t\t\tif (!pmd_dirty(entry) && !pmd_write(entry))",
+    "1160: \t\t\t\tcontinue;",
+    "1161: ",
+    "1162: \t\t\tflush_cache_range(vma, address,",
+    "1163: \t\t\t\t\t  address + HPAGE_PMD_SIZE);",
+    "1164: \t\t\tentry = pmdp_invalidate(vma, address, pmd);",
+    "1165: \t\t\tentry = pmd_wrprotect(entry);",
+    "1166: \t\t\tentry = pmd_mkclean(entry);",
+    "1167: \t\t\tset_pmd_at(vma->vm_mm, address, pmd, entry);",
+    "1168: \t\t\tret = 1;"
+   ],
+   "premise_snippet": [
+    "157: {",
+    "158: \tpmd_t old_pmd;",
+    "159: ",
+    "160: \tVM_WARN_ON_ONCE(!pmd_present(*pmdp));",
+    "161: \told_pmd = __pmd(pmd_hugepage_update(vma->vm_mm, address, pmdp, _PAGE_PRESENT, _PAGE_INVALID));",
+    "162: \tflush_pmd_tlb_range(vma, address, address + HPAGE_PMD_SIZE);",
+    "163: \tpage_table_check_pmd_clear(vma->vm_mm, address, old_pmd);",
+    "164: "
+   ]
+  },
+  {
+   "id": "G06",
+   "iface": "switch_mm_irqs_off",
+   "slot": 1,
+   "origin": "arch/powerpc/mm/mmu_context.c:45:switch_mm_irqs_off",
+   "origin_line": 51,
+   "raw_cond": "next == &init_mm",
+   "required_cond": "next != &init_mm",
+   "trigger_action": "仅告警后可能继续(VM_WARN_ON_ONCE)",
+   "caller_file": "kernel/sched/core.c",
+   "caller_line": 8452,
+   "caller_func": "sched_force_init_mm",
+   "build": "powerpc",
+   "guards_recorded": [
+    {
+     "cond": "mm != &init_mm",
+     "kind": "包住（then）",
+     "vars": [
+      "init_mm",
+      "mm"
+     ],
+     "reassigned": []
+    }
+   ],
+   "caller_snippet": [
+    "8444: static void sched_force_init_mm(void)",
+    "8445: {",
+    "8446: \tstruct mm_struct *mm = current->active_mm;",
+    "8447: ",
+    "8448: \tif (mm != &init_mm) {",
+    "8449: \t\tmmgrab_lazy_tlb(&init_mm);",
+    "8450: \t\tlocal_irq_disable();",
+    "8451: \t\tcurrent->active_mm = &init_mm;",
+    "8452: \t\tswitch_mm_irqs_off(mm, &init_mm, current);",
+    "8453: \t\tlocal_irq_enable();",
+    "8454: \t\tfinish_arch_post_lock_switch();",
+    "8455: \t\tmmdrop_lazy_tlb(mm);",
+    "8456: \t}"
+   ],
+   "premise_snippet": [
+    "48: ",
+    "49: \t/* Mark this context has been used on the new CPU */",
+    "50: \tif (!cpumask_test_cpu(cpu, mm_cpumask(next))) {",
+    "51: \t\tVM_WARN_ON_ONCE(next == &init_mm);",
+    "52: \t\tcpumask_set_cpu(cpu, mm_cpumask(next));",
+    "53: \t\tinc_mm_active_cpus(next);",
+    "54: ",
+    "55: \t\t/*"
+   ]
+  }
+ ]
+}
