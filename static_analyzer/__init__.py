@@ -3,6 +3,8 @@ from . import (
     anyver_recv,
     ec_domain,
     go_checker,
+    llm_b1_triage,
+    llm_witness,
     noise_filter,
     pipeline,
     postproc,
@@ -30,5 +32,7 @@ __all__ = [
     "noise_filter",
     "ec_domain",
     "go_checker",
+    "llm_b1_triage",
+    "llm_witness",
     "pipeline",
 ]

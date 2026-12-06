@@ -33,11 +33,17 @@ def _distinct_modes(row):
     return sorted({e.get("mode") or e.get("build") for e in (row.get("evidence") or []) if e.get("mode") or e.get("build")})
 
 
-def classify_row_tier(row, *, ws_t3_mode="v2", rank_mode="v2"):
+def classify_row_tier(row, *, ws_t3_mode="v2", rank_mode="v2", llm_witness_mode="off"):
     """Assign a transparent review tier and deterministic intra-tier sort key."""
     no = row["no"]
     eng = row.get("engine") or ""
     path_out = (row.get("path") or {}).get("outcome") or ""
+    lw = row.get("llm_witness") or {}
+    lw_st = lw.get("status") or ""
+    llm_prot = (
+        (llm_witness_mode == "v1" and lw_st == "llm_proven_protected")
+        or (llm_witness_mode == "v2" and lw_st in ("llm_proven_protected", "llm_benign_temp_copy_compare"))
+    )
     props = row.get("properties") or []
     n_need = (props[0].get("n_need") or 0) if props else 0
     rps = recv_properties(row)
@@ -46,10 +52,25 @@ def classify_row_tier(row, *, ws_t3_mode="v2", rank_mode="v2"):
     strong_any = [p for p in rps if p.get("predicate") in STRONG_RECV_PREDS]
     modes = _distinct_modes(row)
 
+    if llm_prot:
+        pkind = lw.get("protection_kind") or lw_st
+        reasons = [f"T3 证据验证已排除（{eng}，Kimi-K3.1-Pro 机械核验通过，status={lw_st}, kind={pkind}）"]
+        if rank_mode == "v3":
+            key = (3, 3, 1, -n_need, no)
+        else:
+            key = (3, 2, 10, -n_need, no)
+        return "T3", key, reasons
+
     if is_t1_row(row):
-        # Tier 1: exact original P1/XV priority_rows (unchanged membership)
-        key = (0, -n_need, -len(rps), no)
+        # Tier 1: exact original P1/XV priority_rows (unchanged membership unless llm_prot)
+        if llm_witness_mode == "v2":
+            lw_prio = 0 if lw_st == "llm_plausible_unguarded" else (2 if lw_st == "llm_uncertain" else 1)
+            key = (0, lw_prio, -n_need, -len(rps), no)
+        else:
+            key = (0, -n_need, -len(rps), no)
         reasons = [f"T1 原优先清单（{eng}，未找到保护，n_need={n_need}）"]
+        if llm_witness_mode == "v2" and lw_st:
+            reasons.append(f"LLM证据分诊={lw_st}")
         if rps:
             reasons.append(f"叠加接收方前提 {len(rps)} 条")
         return "T1", key, reasons
@@ -113,16 +134,22 @@ def classify_row_tier(row, *, ws_t3_mode="v2", rank_mode="v2"):
             sub_prio = 0
             reasons = [f"T3 中证据：推断 WS 候选"]
         elif eng in ("P1", "XV") and path_out == "未知":
-            bucket = 1
-            sub_prio = 1 if eng == "P1" else 2
-            reasons = [f"T3 中证据：{eng} 路径未知（n_need={n_need}）"]
+            if llm_witness_mode == "v2" and lw_st == "llm_uncertain":
+                bucket = 2
+                sub_prio = 0
+                reasons = [f"T3 中低证据：{eng} 路径未知且 LLM 判 uncertain（n_need={n_need}）"]
+            else:
+                bucket = 1
+                sub_prio = 1 if eng == "P1" else 2
+                reasons = [f"T3 中证据：{eng} 路径未知（n_need={n_need}）"]
         elif eng == "EC" and ec_tier == "evidenced_side_effect":
             bucket = 1
             sub_prio = 3
             reasons = [f"T3 中证据：EC 有公共消费者副作用（{row.get('rule_id')}）"]
         else:
             bucket = 2
-            sub_prio = {
+            off_b = 1 if llm_witness_mode == "v2" else 0
+            sub_prio = off_b + {
                 "EC": 0 if ec_tier == "arch_encoding_diff_only" else 1,
                 "ORD": 2, "CTX": 3, "TLB": 4, "WK": 5, "XA": 6, "WT": 7,
             }.get(eng, 8)
@@ -161,6 +188,7 @@ def rank_table(
     ec_domain_mode="off",
     ec_index=None,
     rank_mode="v2",
+    llm_witness_mode="off",
 ):
     """Build a read-only multi-tier review queue from `table_rows` without mutating any row.
 
@@ -187,9 +215,12 @@ def rank_table(
     orig_priority = PP.priority_rows(active_rows)
     items = []
     for row in active_rows:
-        tier, skey, reasons = classify_row_tier(row, ws_t3_mode=ws_t3_mode, rank_mode=rank_mode)
+        tier, skey, reasons = classify_row_tier(
+            row, ws_t3_mode=ws_t3_mode, rank_mode=rank_mode, llm_witness_mode=llm_witness_mode,
+        )
         rps = recv_properties(row)
-        items.append({
+        lw = row.get("llm_witness") or {}
+        rec_item = {
             "_key": skey,
             "tier": tier,
             "no": row["no"],
@@ -204,7 +235,10 @@ def rank_table(
             "recv_premise_count": len(rps),
             "recv_same_arg_count": sum(1 for p in rps if p.get("same_arg_as_row") is True),
             "reasons": reasons,
-        })
+        }
+        if llm_witness_mode != "off":
+            rec_item["llm_witness_status"] = lw.get("status") if lw else None
+        items.append(rec_item)
     items.sort(key=lambda x: x["_key"])
     ranked = []
     for rank, x in enumerate(items, 1):

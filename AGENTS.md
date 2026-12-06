@@ -49,5 +49,5 @@
 - 失败分两种：
   - 自己的命令写错，改正后重跑；
   - 实质性失败，停下记录，交给用户决定。
-- 不 commit/push/切分支；不改 `文章写作/*_latest.docx`、`汇报/` 下的实验总结与周报、旧轮次文件；不调用大模型接口（例外：12-01 起分析器“从接收方用途提取条件”一步按师兄文档可用大模型，只在用户批准的轮次里由程序调用；12-02 起模型是 `Kimi-K3.1-Pro-HighSpeed`，密钥从仓库根 git 忽略的 `.env.kimi` 读，原先的 `DeepSeek-V4.1-Flash-1017` 用 `DEEPSEEK_API_KEY`，都不读不打印；网关 `https://llmapi.isrc.ac.cn/v1/chat/completions`，调用代码见 `recvllm_20261202/recvllm.py` 的 `ask()`。recvllm～recvllm5 五轮都没过关，**用户 12-02 定：定义域等要求继续用规则，模型暂不进主表**；规划见 `experiments/case_taxonomy/plan16_20261201/README.md`）；不读不打印密钥；不联网下载、不安装软件；不对外报告内核问题；不结束别人的进程。
+- 不 commit/push/切分支；不改 `文章写作/*_latest.docx`、`汇报/` 下的实验总结与周报、旧轮次文件；大模型调用规则（**2026-12-06 用户新授权：后续需要调用大模型时无需单独申请，可直接按需调用**）：默认模型为 **`Kimi-K3.1-Pro`**（`static_analyzer/recv_premise.py`，离线回放兼容历史 `Kimi-K3.1-Pro-HighSpeed` 缓存），网关 `https://llmapi.isrc.ac.cn/v1/chat/completions`，密钥从仓库根 git 忽略的 `.env.kimi` 读取（原先的 `DeepSeek-V4.1-Flash-1017` 用 `DEEPSEEK_API_KEY`，均不读不打印）；仍坚持受控输入（不整仓盲喂）、按内容哈希缓存、记模型名与提示词 SHA、输出做机械复核或源码核验；不读不打印密钥；不联网下载、不安装软件；不对外报告内核问题；不结束别人的进程。
 - 只改本轮实验目录、`../进度日志.md`、`../交接文档.md` 的“当前进度”一节。改别处要先在日志中说明理由。

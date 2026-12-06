@@ -1,0 +1,350 @@
+{
+ "count": 11,
+ "verdict_counts": {
+  "still_insufficient": 5,
+  "null": 4,
+  "likely_real_bug": 1,
+  "likely_benign": 1
+ },
+ "results": [
+  {
+   "family": "WS|drivers/char/hpet.c|hpet_resources",
+   "in_top35": true,
+   "file": "drivers/char/hpet.c",
+   "line": 930,
+   "func": "hpet_resources",
+   "cached": false,
+   "ok": true,
+   "verdict": "still_insufficient",
+   "reason": "地址由ACPI资源转换后直接传入ioremap，片段内无范围检查；但能否出现>4GB地址取决于固件资源，且未给出回调来源及目标位宽配置，无法确认实际截断。",
+   "grounded_witness": [
+    {
+     "file": "drivers/char/hpet.c",
+     "line": 926,
+     "quote": "status = acpi_resource_to_address64(res, &addr);",
+     "role": "risk_path",
+     "caller_id": null
+    },
+    {
+     "file": "drivers/char/hpet.c",
+     "line": 929,
+     "quote": "hdp->hd_phys_address = addr.address.minimum;",
+     "role": "risk_path",
+     "caller_id": null
+    },
+    {
+     "file": "drivers/char/hpet.c",
+     "line": 930,
+     "quote": "hdp->hd_address = ioremap(addr.address.minimum, addr.address.address_length);",
+     "role": "risk_path",
+     "caller_id": null
+    }
+   ],
+   "ungrounded_witness_errors": []
+  },
+  {
+   "family": "EC|arch/loongarch/include/asm/pgtable.h|pmd_mkinvalid",
+   "in_top35": true,
+   "file": "arch/loongarch/include/asm/pgtable.h",
+   "line": 601,
+   "func": "pmd_mkinvalid",
+   "cached": false,
+   "ok": false,
+   "verdict": null,
+   "reason": null,
+   "grounded_witness": [],
+   "ungrounded_witness_errors": []
+  },
+  {
+   "family": "WS|drivers/pci/devres.c|devm_pci_remap_cfgspace",
+   "in_top35": true,
+   "file": "drivers/pci/devres.c",
+   "line": 193,
+   "func": "devm_pci_remap_cfgspace",
+   "cached": false,
+   "ok": true,
+   "verdict": "still_insufficient",
+   "reason": "第193行将 resource_size_t 的 size 直接传给 size_t 形参，调用方也无本地上界检查；但当前未给出 CONFIG_PHYS_ADDR_T_64BIT，且资源是否 >4GiB 取决于 ACPI/DT/固件，不能定论。",
+   "grounded_witness": [
+    {
+     "file": "drivers/pci/devres.c",
+     "line": 193,
+     "quote": "addr = pci_remap_cfgspace(offset, size);",
+     "role": "risk_path",
+     "caller_id": null
+    },
+    {
+     "file": "drivers/pci/devres.c",
+     "line": 185,
+     "quote": "resource_size_t size)",
+     "role": "domain_fact",
+     "caller_id": null
+    },
+    {
+     "file": "drivers/pci/controller/dwc/pcie-hisi.c",
+     "line": 103,
+     "quote": "pcie->reg_base = devm_pci_remap_cfgspace(dev, res->start, resource_size(res));",
+     "role": "risk_path",
+     "caller_id": null
+    }
+   ],
+   "ungrounded_witness_errors": []
+  },
+  {
+   "family": "WS|drivers/pci/iomap.c|pci_iomap_wc_range",
+   "in_top35": true,
+   "file": "drivers/pci/iomap.c",
+   "line": 102,
+   "func": "pci_iomap_wc_range",
+   "cached": false,
+   "ok": true,
+   "verdict": "likely_real_bug",
+   "reason": "maxlen=0时len不作32位封顶，封装也无附加检查。32位LPAE上resource_size_t为64位而size_t为32位，已分配且长度>4GB的64位BAR会在ioremap_wc处截断，导致映射长度错误。",
+   "grounded_witness": [
+    {
+     "file": "drivers/pci/iomap.c",
+     "line": 74,
+     "quote": "the complete BAR from offset to the end, pass %0 here.",
+     "role": "domain_fact",
+     "caller_id": null
+    },
+    {
+     "file": "drivers/pci/iomap.c",
+     "line": 81,
+     "quote": "resource_size_t start, len;",
+     "role": "domain_fact",
+     "caller_id": null
+    },
+    {
+     "file": "drivers/pci/iomap.c",
+     "line": 88,
+     "quote": "len = pci_resource_len(dev, bar);",
+     "role": "risk_path",
+     "caller_id": null
+    },
+    {
+     "file": "drivers/pci/iomap.c",
+     "line": 98,
+     "quote": "if (maxlen && len > maxlen) len = maxlen;",
+     "role": "bound_guard",
+     "caller_id": null
+    },
+    {
+     "file": "drivers/pci/iomap.c",
+     "line": 102,
+     "quote": "return ioremap_wc(start, len);",
+     "role": "risk_path",
+     "caller_id": null
+    },
+    {
+     "file": "drivers/pci/iomap.c",
+     "line": 146,
+     "quote": "return pci_iomap_wc_range(dev, bar, 0, maxlen);",
+     "role": "risk_path",
+     "caller_id": null
+    }
+   ],
+   "ungrounded_witness_errors": []
+  },
+  {
+   "family": "WS|drivers/pci/pci.c|__pci_ioremap_resource",
+   "in_top35": true,
+   "file": "drivers/pci/pci.c",
+   "line": 233,
+   "func": "__pci_ioremap_resource",
+   "cached": false,
+   "ok": true,
+   "verdict": "still_insufficient",
+   "reason": "资源大小直接来自 BAR，现有检查仅验证资源标志，未限制 size；但 >4GB BAR 的形成、保留及该映射在 ARM LPAE 下是否被调用，依赖 PCI 枚举、固件和未给出的外部调用方，不能确认截断可达。",
+   "grounded_witness": [
+    {
+     "file": "drivers/pci/pci.c",
+     "line": 222,
+     "quote": "resource_size_t size = resource_size(res);",
+     "role": "risk_path",
+     "caller_id": null
+    },
+    {
+     "file": "drivers/pci/pci.c",
+     "line": 227,
+     "quote": "if (res->flags & IORESOURCE_UNSET || !(res->flags & IORESOURCE_MEM)) {",
+     "role": "risk_path",
+     "caller_id": null
+    },
+    {
+     "file": "drivers/pci/pci.c",
+     "line": 233,
+     "quote": "return ioremap_wc(start, size);",
+     "role": "risk_path",
+     "caller_id": null
+    },
+    {
+     "file": "drivers/pci/pci.c",
+     "line": 246,
+     "quote": "return __pci_ioremap_resource(pdev, bar, true);",
+     "role": "risk_path",
+     "caller_id": null
+    }
+   ],
+   "ungrounded_witness_errors": []
+  },
+  {
+   "family": "WS|lib/devres.c|__devm_ioremap",
+   "in_top35": false,
+   "file": "lib/devres.c",
+   "line": 42,
+   "func": "__devm_ioremap",
+   "cached": false,
+   "ok": true,
+   "verdict": "still_insufficient",
+   "reason": "当前片段只显示 resource_size_t 的 size 直接传入 ioremap 的 size_t 形参，无显式上界；但未给出 PHYS_ADDR_T_64BIT 配置及 >4GB 的公共 API 调用方或 resource/DT 来源，无法证明截断可达，证据不足。",
+   "grounded_witness": [
+    {
+     "file": "lib/devres.c",
+     "line": 42,
+     "quote": "addr = ioremap(offset, size);",
+     "role": "risk_path",
+     "caller_id": null
+    },
+    {
+     "file": "lib/devres.c",
+     "line": 75,
+     "quote": "return __devm_ioremap(dev, offset, size, DEVM_IOREMAP);",
+     "role": "risk_path",
+     "caller_id": null
+    },
+    {
+     "file": "lib/devres.c",
+     "line": 142,
+     "quote": "size = resource_size(res);",
+     "role": "risk_path",
+     "caller_id": null
+    },
+    {
+     "file": "lib/devres.c",
+     "line": 159,
+     "quote": "dest_ptr = __devm_ioremap(dev, res->start, size, type);",
+     "role": "risk_path",
+     "caller_id": null
+    }
+   ],
+   "ungrounded_witness_errors": []
+  },
+  {
+   "family": "EC|arch/riscv/include/asm/pgtable.h|pud_mkyoung",
+   "in_top35": false,
+   "file": "arch/riscv/include/asm/pgtable.h",
+   "line": 1070,
+   "func": "pud_mkyoung",
+   "cached": false,
+   "ok": true,
+   "verdict": "still_insufficient",
+   "reason": "片段未给出pud_mkyoung、pud_pfn或pfn_pud的编码实现；现有调用仅构造或更新PUD并检查young状态，既不能证明截断或非法编码可达，也无明确地址上界可排除。",
+   "grounded_witness": [
+    {
+     "file": "mm/debug_vm_pgtable.c",
+     "line": 310,
+     "quote": "pud = pfn_pud(args->fixed_pud_pfn, prot);",
+     "role": "domain_fact",
+     "caller_id": null
+    },
+    {
+     "file": "mm/debug_vm_pgtable.c",
+     "line": 322,
+     "quote": "WARN_ON(!pud_young(pud_mkyoung(pud_mkold(pud))));",
+     "role": "risk_path",
+     "caller_id": null
+    },
+    {
+     "file": "mm/huge_memory.c",
+     "line": 1691,
+     "quote": "entry = pud_mkyoung(*pud);",
+     "role": "risk_path",
+     "caller_id": null
+    }
+   ],
+   "ungrounded_witness_errors": []
+  },
+  {
+   "family": "P1|mm/huge_memory.c|__discard_anon_folio_pmd_locked",
+   "in_top35": false,
+   "file": "mm/huge_memory.c",
+   "line": 3407,
+   "func": "__discard_anon_folio_pmd_locked",
+   "cached": false,
+   "ok": false,
+   "verdict": null,
+   "reason": null,
+   "grounded_witness": [],
+   "ungrounded_witness_errors": []
+  },
+  {
+   "family": "P1|mm/memory.c|apply_to_pmd_range",
+   "in_top35": false,
+   "file": "mm/memory.c",
+   "line": 3375,
+   "func": "apply_to_pmd_range",
+   "cached": false,
+   "ok": true,
+   "verdict": "likely_benign",
+   "reason": "该处并非无保护解引用：pmd_leaf 结果被 WARN_ON_ONCE 显式拦截并返回 -EINVAL，属主动防御；且此片段不涉及物理地址窄化。",
+   "grounded_witness": [
+    {
+     "file": "mm/memory.c",
+     "line": 3373,
+     "quote": "if (pmd_none(*pmd) && !create)",
+     "role": "bound_guard",
+     "caller_id": null
+    },
+    {
+     "file": "mm/memory.c",
+     "line": 3375,
+     "quote": "if (WARN_ON_ONCE(pmd_leaf(*pmd)))",
+     "role": "bound_guard",
+     "caller_id": null
+    },
+    {
+     "file": "mm/memory.c",
+     "line": 3376,
+     "quote": "return -EINVAL;",
+     "role": "bound_guard",
+     "caller_id": null
+    },
+    {
+     "file": "mm/memory.c",
+     "line": 3362,
+     "quote": "BUG_ON(pud_leaf(*pud));",
+     "role": "domain_fact",
+     "caller_id": null
+    }
+   ],
+   "ungrounded_witness_errors": []
+  },
+  {
+   "family": "P1|mm/pagewalk.c|walk_pmd_range",
+   "in_top35": false,
+   "file": "mm/pagewalk.c",
+   "line": 170,
+   "func": "walk_pmd_range",
+   "cached": false,
+   "ok": false,
+   "verdict": null,
+   "reason": null,
+   "grounded_witness": [],
+   "ungrounded_witness_errors": []
+  },
+  {
+   "family": "P1|mm/huge_memory.c|insert_pmd",
+   "in_top35": false,
+   "file": "mm/huge_memory.c",
+   "line": 1565,
+   "func": "insert_pmd",
+   "cached": false,
+   "ok": false,
+   "verdict": null,
+   "reason": null,
+   "grounded_witness": [],
+   "ungrounded_witness_errors": []
+  }
+ ]
+}

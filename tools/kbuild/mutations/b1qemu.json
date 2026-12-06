@@ -1,0 +1,79 @@
+{
+ "_note": "b1_qemu_verify_20261206: QEMU ARM32 LPAE A/B dynamic verification for tee_heap.c and mm/page-writeback.c:1380",
+ "P": {
+  "arm": {
+   "edits": [
+    {
+     "file": "drivers/tee/tee_heap.c",
+     "anchor": "EXPORT_SYMBOL_GPL(tee_protmem_static_pool_alloc);",
+     "new": "EXPORT_SYMBOL_GPL(tee_protmem_static_pool_alloc);\n\nstatic int __init b1_qemu_tee_heap_probe(void)\n{\n\tconst phys_addr_t target_pa = (phys_addr_t)0x140000000ULL;\n\tconst size_t pool_sz = 1024UL * 1024UL;\n\tstruct tee_protmem_pool *pool;\n\tstruct tee_protmem_static_pool *stp;\n\tstruct sg_table sgt;\n\tsize_t offs = 0xdeadbeef;\n\tphys_addr_t got_pa = 0;\n\tsize_t avail_before = 0, avail_after = 0;\n\tint rc;\n\n\tpr_info(\"B1QEMU_TEE: start target_pa=%pa pfn_valid=%d sizeof_phys=%zu sizeof_ulong=%zu\\n\",\n\t\t&target_pa, pfn_valid(PHYS_PFN(target_pa)), sizeof(phys_addr_t), sizeof(unsigned long));\n\tpool = tee_protmem_static_pool_alloc(target_pa, pool_sz);\n\tif (IS_ERR(pool)) {\n\t\tpr_info(\"B1QEMU_TEE: pool_alloc_err=%ld\\n\", PTR_ERR(pool));\n\t\treturn 0;\n\t}\n\tstp = to_protmem_static_pool(pool);\n\tavail_before = gen_pool_avail(stp->gen_pool);\n\trc = pool->ops->alloc(pool, &sgt, PAGE_SIZE, &offs);\n\tif (rc) {\n\t\tpr_info(\"B1QEMU_TEE: alloc_err=%d\\n\", rc);\n\t\tpool->ops->destroy_pool(pool);\n\t\treturn 0;\n\t}\n\tgot_pa = sg_phys(sgt.sgl);\n\tpool->ops->free(pool, &sgt);\n\tavail_after = gen_pool_avail(stp->gen_pool);\n\tpool->ops->destroy_pool(pool);\n\tpr_info(\"B1QEMU_TEE: result target_pa=%pa got_pa=%pa match=%d offs=%#zx avail_before=%zu avail_after=%zu\\n\",\n\t\t&target_pa, &got_pa, (int)(got_pa == target_pa), offs, avail_before, avail_after);\n\treturn 0;\n}\nlate_initcall(b1_qemu_tee_heap_probe);"
+    },
+    {
+     "file": "mm/page-writeback.c",
+     "anchor": "EXPORT_SYMBOL_GPL(folio_wait_stable);",
+     "new": "EXPORT_SYMBOL_GPL(folio_wait_stable);\n\nstatic int __init b1_qemu_wb_probe(void)\n{\n\tstatic struct backing_dev_info bdi;\n\tstatic struct bdi_writeback wb;\n\tstruct dirty_throttle_control dtc;\n\n\tmemset(&bdi, 0, sizeof(bdi));\n\tmemset(&wb, 0, sizeof(wb));\n\twb.bdi = &bdi;\n\tstrscpy(bdi.dev_name, \"b1probe\", sizeof(bdi.dev_name));\n\n\t/* Case A: write_bw=131072, dirty_ratelimit=32767, pos_ratio=1.0 -> task_ratelimit=32768 -> product=2^32 */\n\tmemset(&dtc, 0, sizeof(dtc));\n\tdtc.wb = &wb;\n#ifdef CONFIG_CGROUP_WRITEBACK\n\tdtc.dom = &global_wb_domain;\n#endif\n\tdtc.thresh = 10000;\n\tdtc.bg_thresh = 5000;\n\tdtc.dirty = 0;\n\tdtc.pos_ratio = 1ULL << RATELIMIT_CALC_SHIFT;\n\twb.avg_write_bandwidth = 131072;\n\twb.dirty_ratelimit = 32767;\n\twb.balanced_dirty_ratelimit = 131072;\n\twb.dirtied_stamp = 0;\n\twb_update_dirty_ratelimit(&dtc, 0, HZ);\n\tpr_info(\"B1QEMU_WB: caseA sizeof_ulong=%zu write_bw=%lu bal=%lu new_drl=%lu\\n\",\n\t\tsizeof(unsigned long), wb.avg_write_bandwidth,\n\t\twb.balanced_dirty_ratelimit, wb.dirty_ratelimit);\n\n\t/* Case B: write_bw=200000, dirty_ratelimit=10737, pos_ratio=2.0 -> task_ratelimit=21475 -> product=2^32+32704 */\n\tdtc.pos_ratio = 2ULL << RATELIMIT_CALC_SHIFT;\n\twb.avg_write_bandwidth = 200000;\n\twb.dirty_ratelimit = 10737;\n\twb.balanced_dirty_ratelimit = 200000;\n\twb.dirtied_stamp = 0;\n\twb_update_dirty_ratelimit(&dtc, 0, HZ);\n\tpr_info(\"B1QEMU_WB: caseB sizeof_ulong=%zu write_bw=%lu bal=%lu new_drl=%lu\\n\",\n\t\tsizeof(unsigned long), wb.avg_write_bandwidth,\n\t\twb.balanced_dirty_ratelimit, wb.dirty_ratelimit);\n\treturn 0;\n}\nlate_initcall(b1_qemu_wb_probe);"
+    }
+   ],
+   "precheck": {
+    "obj": "drivers/tee/tee_heap.o",
+    "regex": "b1_qemu_tee_heap_probe",
+    "absent": false
+   }
+  },
+  "x86_64": {
+   "edits": [
+    {
+     "file": "mm/page-writeback.c",
+     "anchor": "EXPORT_SYMBOL_GPL(folio_wait_stable);",
+     "new": "EXPORT_SYMBOL_GPL(folio_wait_stable);\n\nstatic int __init b1_qemu_wb_probe(void)\n{\n\tstatic struct backing_dev_info bdi;\n\tstatic struct bdi_writeback wb;\n\tstruct dirty_throttle_control dtc;\n\n\tmemset(&bdi, 0, sizeof(bdi));\n\tmemset(&wb, 0, sizeof(wb));\n\twb.bdi = &bdi;\n\tstrscpy(bdi.dev_name, \"b1probe\", sizeof(bdi.dev_name));\n\n\tmemset(&dtc, 0, sizeof(dtc));\n\tdtc.wb = &wb;\n#ifdef CONFIG_CGROUP_WRITEBACK\n\tdtc.dom = &global_wb_domain;\n#endif\n\tdtc.thresh = 10000;\n\tdtc.bg_thresh = 5000;\n\tdtc.dirty = 0;\n\tdtc.pos_ratio = 1ULL << RATELIMIT_CALC_SHIFT;\n\twb.avg_write_bandwidth = 131072;\n\twb.dirty_ratelimit = 32767;\n\twb.balanced_dirty_ratelimit = 131072;\n\twb.dirtied_stamp = 0;\n\twb_update_dirty_ratelimit(&dtc, 0, HZ);\n\tpr_info(\"B1QEMU_WB: caseA sizeof_ulong=%zu write_bw=%lu bal=%lu new_drl=%lu\\n\",\n\t\tsizeof(unsigned long), wb.avg_write_bandwidth,\n\t\twb.balanced_dirty_ratelimit, wb.dirty_ratelimit);\n\n\tdtc.pos_ratio = 2ULL << RATELIMIT_CALC_SHIFT;\n\twb.avg_write_bandwidth = 200000;\n\twb.dirty_ratelimit = 10737;\n\twb.balanced_dirty_ratelimit = 200000;\n\twb.dirtied_stamp = 0;\n\twb_update_dirty_ratelimit(&dtc, 0, HZ);\n\tpr_info(\"B1QEMU_WB: caseB sizeof_ulong=%zu write_bw=%lu bal=%lu new_drl=%lu\\n\",\n\t\tsizeof(unsigned long), wb.avg_write_bandwidth,\n\t\twb.balanced_dirty_ratelimit, wb.dirty_ratelimit);\n\treturn 0;\n}\nlate_initcall(b1_qemu_wb_probe);"
+    }
+   ],
+   "precheck": {
+    "obj": "mm/page-writeback.o",
+    "regex": "b1_qemu_wb_probe",
+    "absent": false
+   }
+  }
+ },
+ "F": {
+  "arm": {
+   "edits": [
+    {
+     "file": "drivers/tee/tee_heap.c",
+     "anchor": "\tpa = gen_pool_alloc(stp->gen_pool, size);\n\tif (!pa)\n\t\treturn -ENOMEM;\n\n\tret = sg_alloc_table(sgt, 1, GFP_KERNEL);\n\tif (ret) {\n\t\tgen_pool_free(stp->gen_pool, pa, size);\n\t\treturn ret;\n\t}",
+     "new": "\t{\n\t\tunsigned long vaddr = gen_pool_alloc(stp->gen_pool, size);\n\t\tif (!vaddr)\n\t\t\treturn -ENOMEM;\n\t\tpa = gen_pool_virt_to_phys(stp->gen_pool, vaddr);\n\t\tret = sg_alloc_table(sgt, 1, GFP_KERNEL);\n\t\tif (ret) {\n\t\t\tgen_pool_free(stp->gen_pool, vaddr, size);\n\t\t\treturn ret;\n\t\t}\n\t}"
+    },
+    {
+     "file": "drivers/tee/tee_heap.c",
+     "anchor": "\tfor_each_sgtable_sg(sgt, sg, i)\n\t\tgen_pool_free(stp->gen_pool, sg_phys(sg), sg->length);",
+     "new": "\tfor_each_sgtable_sg(sgt, sg, i)\n\t\tgen_pool_free(stp->gen_pool, (unsigned long)(sg_phys(sg) - stp->pa_base) + PAGE_SIZE, sg->length);"
+    },
+    {
+     "file": "drivers/tee/tee_heap.c",
+     "anchor": "\trc = gen_pool_add(stp->gen_pool, paddr, size, -1);",
+     "new": "\trc = gen_pool_add_virt(stp->gen_pool, PAGE_SIZE, paddr, size, -1);"
+    },
+    {
+     "file": "drivers/tee/tee_heap.c",
+     "anchor": "EXPORT_SYMBOL_GPL(tee_protmem_static_pool_alloc);",
+     "new": "EXPORT_SYMBOL_GPL(tee_protmem_static_pool_alloc);\n\nstatic int __init b1_qemu_tee_heap_probe(void)\n{\n\tconst phys_addr_t target_pa = (phys_addr_t)0x140000000ULL;\n\tconst size_t pool_sz = 1024UL * 1024UL;\n\tstruct tee_protmem_pool *pool;\n\tstruct tee_protmem_static_pool *stp;\n\tstruct sg_table sgt;\n\tsize_t offs = 0xdeadbeef;\n\tphys_addr_t got_pa = 0;\n\tsize_t avail_before = 0, avail_after = 0;\n\tint rc;\n\n\tpr_info(\"B1QEMU_TEE: start target_pa=%pa pfn_valid=%d sizeof_phys=%zu sizeof_ulong=%zu\\n\",\n\t\t&target_pa, pfn_valid(PHYS_PFN(target_pa)), sizeof(phys_addr_t), sizeof(unsigned long));\n\tpool = tee_protmem_static_pool_alloc(target_pa, pool_sz);\n\tif (IS_ERR(pool)) {\n\t\tpr_info(\"B1QEMU_TEE: pool_alloc_err=%ld\\n\", PTR_ERR(pool));\n\t\treturn 0;\n\t}\n\tstp = to_protmem_static_pool(pool);\n\tavail_before = gen_pool_avail(stp->gen_pool);\n\trc = pool->ops->alloc(pool, &sgt, PAGE_SIZE, &offs);\n\tif (rc) {\n\t\tpr_info(\"B1QEMU_TEE: alloc_err=%d\\n\", rc);\n\t\tpool->ops->destroy_pool(pool);\n\t\treturn 0;\n\t}\n\tgot_pa = sg_phys(sgt.sgl);\n\tpool->ops->free(pool, &sgt);\n\tavail_after = gen_pool_avail(stp->gen_pool);\n\tpool->ops->destroy_pool(pool);\n\tpr_info(\"B1QEMU_TEE: result target_pa=%pa got_pa=%pa match=%d offs=%#zx avail_before=%zu avail_after=%zu\\n\",\n\t\t&target_pa, &got_pa, (int)(got_pa == target_pa), offs, avail_before, avail_after);\n\treturn 0;\n}\nlate_initcall(b1_qemu_tee_heap_probe);"
+    },
+    {
+     "file": "mm/page-writeback.c",
+     "anchor": "\tbalanced_dirty_ratelimit = div_u64((u64)task_ratelimit * write_bw,\n\t\t\t\t\t   dirty_rate | 1);\n\t/*\n\t * balanced_dirty_ratelimit ~= (write_bw / N) <= write_bw\n\t */\n\tif (unlikely(balanced_dirty_ratelimit > write_bw))\n\t\tbalanced_dirty_ratelimit = write_bw;",
+     "new": "\tbalanced_dirty_ratelimit = min_t(u64,\n\t\t\t\t\t div_u64((u64)task_ratelimit * write_bw,\n\t\t\t\t\t\t dirty_rate | 1),\n\t\t\t\t\t write_bw);"
+    },
+    {
+     "file": "mm/page-writeback.c",
+     "anchor": "EXPORT_SYMBOL_GPL(folio_wait_stable);",
+     "new": "EXPORT_SYMBOL_GPL(folio_wait_stable);\n\nstatic int __init b1_qemu_wb_probe(void)\n{\n\tstatic struct backing_dev_info bdi;\n\tstatic struct bdi_writeback wb;\n\tstruct dirty_throttle_control dtc;\n\n\tmemset(&bdi, 0, sizeof(bdi));\n\tmemset(&wb, 0, sizeof(wb));\n\twb.bdi = &bdi;\n\tstrscpy(bdi.dev_name, \"b1probe\", sizeof(bdi.dev_name));\n\n\t/* Case A: write_bw=131072, dirty_ratelimit=32767, pos_ratio=1.0 -> task_ratelimit=32768 -> product=2^32 */\n\tmemset(&dtc, 0, sizeof(dtc));\n\tdtc.wb = &wb;\n#ifdef CONFIG_CGROUP_WRITEBACK\n\tdtc.dom = &global_wb_domain;\n#endif\n\tdtc.thresh = 10000;\n\tdtc.bg_thresh = 5000;\n\tdtc.dirty = 0;\n\tdtc.pos_ratio = 1ULL << RATELIMIT_CALC_SHIFT;\n\twb.avg_write_bandwidth = 131072;\n\twb.dirty_ratelimit = 32767;\n\twb.balanced_dirty_ratelimit = 131072;\n\twb.dirtied_stamp = 0;\n\twb_update_dirty_ratelimit(&dtc, 0, HZ);\n\tpr_info(\"B1QEMU_WB: caseA sizeof_ulong=%zu write_bw=%lu bal=%lu new_drl=%lu\\n\",\n\t\tsizeof(unsigned long), wb.avg_write_bandwidth,\n\t\twb.balanced_dirty_ratelimit, wb.dirty_ratelimit);\n\n\t/* Case B: write_bw=200000, dirty_ratelimit=10737, pos_ratio=2.0 -> task_ratelimit=21475 -> product=2^32+32704 */\n\tdtc.pos_ratio = 2ULL << RATELIMIT_CALC_SHIFT;\n\twb.avg_write_bandwidth = 200000;\n\twb.dirty_ratelimit = 10737;\n\twb.balanced_dirty_ratelimit = 200000;\n\twb.dirtied_stamp = 0;\n\twb_update_dirty_ratelimit(&dtc, 0, HZ);\n\tpr_info(\"B1QEMU_WB: caseB sizeof_ulong=%zu write_bw=%lu bal=%lu new_drl=%lu\\n\",\n\t\tsizeof(unsigned long), wb.avg_write_bandwidth,\n\t\twb.balanced_dirty_ratelimit, wb.dirty_ratelimit);\n\treturn 0;\n}\nlate_initcall(b1_qemu_wb_probe);"
+    }
+   ],
+   "precheck": {
+    "obj": "drivers/tee/tee_heap.o",
+    "regex": "gen_pool_add_virt",
+    "absent": false
+   }
+  }
+ }
+}

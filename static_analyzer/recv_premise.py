@@ -24,7 +24,8 @@ from . import textutil as TU
 
 HERE = Path(__file__).resolve().parent
 PROMPT_PATH = HERE / "prompt_role.txt"
-MODEL = "Kimi-K3.1-Pro-HighSpeed"
+MODEL = "Kimi-K3.1-Pro"
+LEGACY_CACHE_MODELS = ("Kimi-K3.1-Pro-HighSpeed",)
 URL = "https://llmapi.isrc.ac.cn/v1/chat/completions"
 MAX_STMTS = 12
 MAX_TOK = 3000
@@ -1015,12 +1016,13 @@ def build_norm_index(
     cdirs = [Path(d) for d in cache_dirs if Path(d).exists()]
 
     def find_exact(text):
-        ek = hashlib.sha256((model + psha + text).encode()).hexdigest()
-        for d in cdirs:
-            cp = d / f"{ek}.json"
-            if cp.exists():
-                return ek, TU.jload(cp)
-        return ek, None
+        for m in (model, *(m2 for m2 in LEGACY_CACHE_MODELS if m2 != model)):
+            ek = hashlib.sha256((m + psha + text).encode()).hexdigest()
+            for d in cdirs:
+                cp = d / f"{ek}.json"
+                if cp.exists():
+                    return ek, TU.jload(cp)
+        return hashlib.sha256((model + psha + text).encode()).hexdigest(), None
 
     seen = {}       # nk -> (ek, sig)
     collisions = []
@@ -1132,18 +1134,26 @@ def ask(
     cache_dir, out_dir = Path(cache_dir), Path(out_dir)
     ptxt, psha = load_prompt(prompt_path)
     key = hashlib.sha256((model + psha + text).encode()).hexdigest()
-    for d in (cache_dir, *(Path(x) for x in extra_cache_dirs)):
-        cp = d / f"{key}.json"
-        if cp.exists():
-            return TU.jload(cp), True
+    lookup_models = (
+        (model, *(m2 for m2 in LEGACY_CACHE_MODELS if m2 != model))
+        if (cache_only or transport is no_net_transport)
+        else (model,)
+    )
+    for m in lookup_models:
+        mk = hashlib.sha256((m + psha + text).encode()).hexdigest()
+        for d in (cache_dir, *(Path(x) for x in extra_cache_dirs)):
+            cp = d / f"{mk}.json"
+            if cp.exists():
+                return TU.jload(cp), True
     if norm_cache_dirs:
-        nk = norm_cache_key(text, psha, model=model)
-        for d in (Path(x) for x in norm_cache_dirs):
-            np = d / f"{nk}.json"
-            if np.exists():
-                rec = TU.jload(np)
-                rec["_norm_hit"] = True
-                return rec, True
+        for m in lookup_models:
+            nk = norm_cache_key(text, psha, model=m)
+            for d in (Path(x) for x in norm_cache_dirs):
+                np = d / f"{nk}.json"
+                if np.exists():
+                    rec = TU.jload(np)
+                    rec["_norm_hit"] = True
+                    return rec, True
     if cache_only:
         return {"key": key, "prompt_sha": psha, "model": model, "ok": False, "cache_miss": True, "error": "cache_miss"}, False
     cp = cache_dir / f"{key}.json"
@@ -1293,6 +1303,7 @@ def evaluate_units(
     extra_cache_dirs=(),
     norm_cache_dirs=(),
     mode="live",
+    model=MODEL,
 ):
     if mode not in ("off", "cached", "live"):
         raise ValueError(f"invalid mode: {mode}")
@@ -1306,7 +1317,7 @@ def evaluate_units(
             continue
         rec, hit = ask(
             package_text(u), cache_dir=cache_dir, out_dir=out_dir, budget=budget,
-            transport=transport, key_file=key_file, prompt_path=prompt_path,
+            transport=transport, key_file=key_file, prompt_path=prompt_path, model=model,
             extra_cache_dirs=extra_cache_dirs, norm_cache_dirs=norm_cache_dirs, cache_only=cache_only,
         )
         if rec.get("cache_miss"):
@@ -1330,7 +1341,7 @@ def evaluate_units(
             if d:
                 rec2, _hit2 = ask(
                     package_text(u, d), cache_dir=cache_dir, out_dir=out_dir, budget=budget,
-                    transport=transport, key_file=key_file, prompt_path=prompt_path,
+                    transport=transport, key_file=key_file, prompt_path=prompt_path, model=model,
                     extra_cache_dirs=extra_cache_dirs, norm_cache_dirs=norm_cache_dirs, cache_only=cache_only,
                 )
                 if rec2.get("cache_miss"):

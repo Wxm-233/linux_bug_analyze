@@ -1,0 +1,75 @@
+{
+  "round": "b1_pipeline_leads_20261206",
+  "date": "2026-12-06",
+  "base_rev": "df2908090cda",
+  "checked_2026_rev": "07b4377bdbe7",
+  "external_reporting": "FORBIDDEN (local record only)",
+  "summary": {
+    "total_leads_audited": 5,
+    "strong_real_bug_leads": 4,
+    "conditional_real_bug_leads": 1,
+    "false_positives": 0,
+    "still_unfixed_in_07b4": 5
+  },
+  "leads": [
+    {
+      "id": "L1",
+      "file": "drivers/tee/optee/protmem.c",
+      "lines": [66, 145, 155, 156, 175],
+      "func": "protmem_pool_op_dyn_free / init_dyn_protmem / protmem_pool_op_dyn_alloc",
+      "verdict": "强真缺陷疑点",
+      "same_root_as": "L2",
+      "kconfig_arm32_lpae": "CONFIG_TEE (HAVE_ARM_SMCCC) + CONFIG_OPTEE (HAVE_ARM_SMCCC && MMU) + CONFIG_TEE_DMABUF_HEAPS (HAS_DMA && DMABUF_HEAPS), 无 64BIT 依赖",
+      "root_cause": "2025 年新增的 OP-TEE 动态受保护内存池使用 gen_pool_add(rp->gen_pool, rp->protmem->paddr, ...) 直接存放 64 位 phys_addr_t（由 dma_alloc_pages + page_to_phys 产出）；但 include/linux/genalloc.h:120 中 gen_pool_add/gen_pool_alloc/gen_pool_free 均使用 unsigned long addr（ARM32 仅 32 位）。在 ARM32 LPAE 下物理地址 >=4GB 时，入池、分配与释放全链路截断高 32 位：若低 32 位为 0 则 gen_pool_alloc 返回 0 误判 -ENOMEM；否则 phys_to_page(pa) 映射错误低端物理页，且 *offs = pa - rp->protmem->paddr 发生 64 位下溢。",
+      "still_in_07b4": true,
+      "local_fix_idea": "gen_pool 中改存相对偏移（如从 PAGE_SIZE 起算，或使用 gen_pool_add_virt + gen_pool_virt_to_phys），避免以 32 位 unsigned long 承载 64 位 phys_addr_t。"
+    },
+    {
+      "id": "L2",
+      "file": "drivers/tee/tee_heap.c",
+      "lines": [405, 415, 416, 429, 485],
+      "func": "protmem_pool_op_static_free / tee_protmem_static_pool_alloc / protmem_pool_op_static_alloc",
+      "verdict": "强真缺陷疑点",
+      "same_root_as": "L1",
+      "kconfig_arm32_lpae": "CONFIG_TEE + CONFIG_OPTEE_STATIC_PROTMEM_POOL (HAS_IOMEM && TEE_DMABUF_HEAPS, default y), 无 64BIT 依赖；optee/smc_abi.c:1677 显式调用 optee_set_dma_mask(optee, res.result.pa_width) 支持 >32 位物理地址并调用 tee_protmem_static_pool_alloc(res.result.start, res.result.size)",
+      "root_cause": "与 L1 同根：tee_protmem_static_pool_alloc 接收 64 位 phys_addr_t paddr，L485 直接传给仅接收 unsigned long 的 gen_pool_add；L405 gen_pool_alloc 返回 32 位截断值，L415 phys_to_page(pa) 指向错误物理页，L416 *offs = pa - stp->pa_base 下溢，L429 gen_pool_free(stp->gen_pool, sg_phys(sg), ...) 再次截断。",
+      "still_in_07b4": true,
+      "local_fix_idea": "同 L1：gen_pool 存池内偏移（PAGE_SIZE 基址）再加回 stp->pa_base，或改用 gen_pool_add_virt/gen_pool_virt_to_phys。"
+    },
+    {
+      "id": "L3",
+      "file": "drivers/firmware/efi/efi-init.c",
+      "lines": [40, 52, 115, 118],
+      "callee_file": "drivers/firmware/efi/efi.c",
+      "callee_lines": [862, 867, 878, 879],
+      "func": "uefi_init -> efi_systab_report_header -> map_fw_vendor",
+      "verdict": "强真缺陷疑点",
+      "kconfig_arm32_lpae": "arch/arm/Kconfig:1620 config EFI (OF && !CPU_BIG_ENDIAN && MMU && AUTO_ZRELADDR && !XIP_KERNEL) 可与 ARM_LPAE (PHYS_ADDR_T_64BIT=y) 同开",
+      "root_cause": "efi_to_phys(systab->fw_vendor) 通过 md->phys_addr(u64) + addr - md->virt_addr 翻译返回 64 位 phys_addr_t；紧邻的 L118 early_memremap_ro(efi_to_phys(systab->tables), ...) 正确保留 64 位，但 L115 传给 efi_systab_report_header(..., unsigned long fw_vendor) 与 map_fw_vendor(unsigned long fw_vendor, ...) 时在 ARM32 LPAE 上截断高 32 位，再把截断后的错误低 32 位地址交给 early_memremap_ro(fw_vendor, size)。当 EFI Runtime Data 位于 >4GB 物理地址时，早期启动映射错误地址（厂商串乱码或数据中止）。",
+      "still_in_07b4": true,
+      "local_fix_idea": "将 include/linux/efi.h:750、drivers/firmware/efi/efi.c:862/879 中 fw_vendor 形参由 unsigned long 改为 phys_addr_t。"
+    },
+    {
+      "id": "L4",
+      "file": "mm/page-writeback.c",
+      "lines": [1332, 1380, 1381, 1385, 1386],
+      "func": "wb_update_dirty_ratelimit",
+      "verdict": "强真缺陷疑点",
+      "kconfig_arm32_lpae": "核心 mm 子系统，影响全部 32 位 Linux 架构（ARM32 / i386 / RV32 / MIPS32 等）",
+      "root_cause": "L1380 `balanced_dirty_ratelimit = div_u64((u64)task_ratelimit * write_bw, dirty_rate | 1)` 先将 u64 商隐式窄化到 32 位 unsigned long，随后 L1385 才做 `if (unlikely(balanced_dirty_ratelimit > write_bw)) balanced_dirty_ratelimit = write_bw` 钳制。当存储带宽较高（例如 write_bw=100,000 页/秒≈400MB/s、task_ratelimit=50,000 页/秒）且某 200ms 周期内 dirty_rate 很小（如 0，除数=1）时，64 位商达 5e9 > 2^32，32 位上先按 2^32 回绕为远小于 write_bw 的极小值并绕过 L1385 钳制，导致写回限速骤降。",
+      "still_in_07b4": true,
+      "local_fix_idea": "L1380-1386 改为 `balanced_dirty_ratelimit = min_t(u64, div_u64((u64)task_ratelimit * write_bw, dirty_rate | 1), write_bw);`（1 行修复）。"
+    },
+    {
+      "id": "L5",
+      "file": "block/bfq-iosched.c",
+      "lines": [3470, 3471, 3472, 3478, 3479, 3612, 3633, 3636],
+      "func": "bfq_update_rate_reset",
+      "verdict": "条件真缺陷疑点",
+      "kconfig_arm32_lpae": "CONFIG_IOSCHED_BFQ，影响全部 32 位 Linux 架构",
+      "root_cause": "32 位架构下 include/linux/math64.h:101 将 div64_ul(x, y) 展开为 div_u64(x, (u32)y)。L3478-3479 将 div_u64(bfqd->delta_from_first, NSEC_PER_USEC) 的 64 位微秒数截断为 32 位除数。常规连续 I/O 在 delta_from_first >= 1s (BFQ_RATE_REF_INTERVAL) 或空闲 >100ms (tot_rq_in_driver==0) 时重置；但在存在挂起在途请求（tot_rq_in_driver > 0）且单次窗口跨越 >4294.967 秒（约 71.6 分钟）时，截断后的 32 位除数回绕，若恰为 2^32 微秒整数倍则触发 32 位内核除零（do_div(x, 0)），否则算出错误峰值速率。",
+      "still_in_07b4": true,
+      "local_fix_idea": "L3478 改用 div64_u64（与 64 位一致），或对微秒间隔做上界/重置拦截。"
+    }
+  ]
+}

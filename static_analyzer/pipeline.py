@@ -13,8 +13,10 @@ import sys
 from pathlib import Path
 
 from . import anyver_recv as AR
+from . import b1_width as B1
 from . import ec_domain as ED
 from . import go_checker as GC
+from . import llm_b1_triage as BT
 from . import noise_filter as NF
 from . import postproc as PP
 from . import ranker as RK
@@ -85,6 +87,14 @@ def run_pipeline(
     ec_domain_mode="off",
     ec_archive_dir=None,
     rank_mode="v2",
+    b1_triage_mode="off",
+    b1_scan_json=None,
+    b1_arm_db=None,
+    b1_arm64_db=None,
+    b1_cache_dir=None,
+    b1_budget=120,
+    b1_max_workers=2,
+    b1_transport=None,
 ):
     """Run the unified static_analyzer post-boundary pipeline end-to-end."""
     out_dir = Path(out_dir)
@@ -224,6 +234,86 @@ def run_pipeline(
         )
         go_checkers_summary = gc_res["summary"]
 
+    # ---- Step 7: Optional B1 cross-build width-narrowing Kimi-K3.1-Pro triage sidecar
+    b1_triage_summary = None
+    if b1_triage_mode != "off":
+        b1_rows = None
+        b1_source = None
+        if b1_scan_json and Path(b1_scan_json).exists():
+            scan_data = TU.jload(b1_scan_json)
+            b1_rows = scan_data.get("qualified_rows", scan_data.get("rows", []))
+            b1_source = str(b1_scan_json)
+        elif b1_arm_db and b1_arm64_db and Path(b1_arm_db).exists() and Path(b1_arm64_db).exists():
+            src_pfx = str(Path(src_root).resolve()).rstrip("/") + "/"
+            scan_data = B1.scan_paired_trees(
+                Path(b1_arm_db), Path(b1_arm64_db),
+                arm_src_prefix=src_pfx, arm64_src_prefix=src_pfx, workers=jobs,
+            )
+            TU.jdump(scan_data, out_dir / "b1_raw_scan.json")
+            b1_rows = scan_data.get("qualified_rows", [])
+            b1_source = "live_scan_paired_trees"
+
+        if b1_rows is None:
+            b1_triage_summary = {
+                "mode": b1_triage_mode,
+                "skipped": True,
+                "reason": "missing_b1_input",
+            }
+        else:
+            b1_cdir = Path(b1_cache_dir) if b1_cache_dir else (out_dir / "_b1_cache")
+            b1_ann, b1_rep = BT.triage_b1_rows(
+                b1_rows,
+                src_root,
+                git_rev or rev,
+                cache_dir=b1_cdir,
+                out_dir=out_dir / "_b1_eval",
+                key_file=key_file,
+                transport=b1_transport,
+                mode=b1_triage_mode,
+                max_workers=b1_max_workers,
+                budget=b1_budget,
+            )
+            high_risk_rows = [
+                r for r in b1_ann
+                if (r.get("llm_b1_triage") or {}).get("status") == "llm_suspicious_truncation"
+            ]
+            high_risk_fams = sorted({
+                f"{r['file']}|{r['func']}|{(r.get('site_kind') or '').split('#')[0]}"
+                for r in high_risk_rows
+            })
+            TU.jdump({"source": b1_source, "report": b1_rep, "rows": b1_ann}, out_dir / "b1_triage_full.json")
+            hq_payload = {
+                "rev": rev,
+                "mode": b1_triage_mode,
+                "model": b1_rep.get("model"),
+                "prompt_sha": b1_rep.get("prompt_sha"),
+                "source": b1_source,
+                "raw_rows": b1_rep["total_rows"],
+                "raw_families": b1_rep["total_families"],
+                "benign_downgraded_rows": b1_rep["benign_rows"],
+                "high_risk_rows": len(high_risk_rows),
+                "high_risk_families": len(high_risk_fams),
+                "le20_ceiling_pass": len(high_risk_fams) <= 20,
+                "high_risk_family_list": high_risk_fams,
+                "rows": high_risk_rows,
+            }
+            TU.jdump(hq_payload, out_dir / "b1_high_risk_queue.json")
+            b1_triage_summary = {
+                "mode": b1_triage_mode,
+                "skipped": False,
+                "model": b1_rep.get("model"),
+                "raw_rows": b1_rep["total_rows"],
+                "raw_families": b1_rep["total_families"],
+                "benign_downgraded_rows": b1_rep["benign_rows"],
+                "surviving_rows": b1_rep["surviving_rows"],
+                "surviving_families": b1_rep["surviving_families"],
+                "high_risk_rows": len(high_risk_rows),
+                "high_risk_families": len(high_risk_fams),
+                "le20_ceiling_pass": len(high_risk_fams) <= 20,
+                "cache_hits": b1_rep["cache_hits"],
+                "live_calls": b1_rep["live_calls"],
+            }
+
     manifest = {
         "rev": rev,
         "ws_profile": ws_profile,
@@ -254,6 +344,8 @@ def run_pipeline(
         "ec_domain_mode": ec_domain_mode,
         "rank_mode": rank_mode,
     }
+    if b1_triage_mode != "off":
+        manifest["b1_triage_summary"] = b1_triage_summary
     TU.jdump(manifest, out_dir / "pipeline_manifest.json")
     return tbl_final, manifest
 
@@ -292,6 +384,12 @@ def main(argv=None):
     ap.add_argument("--ec-domain", choices=("off", "v1"), default="v1")
     ap.add_argument("--ec-archive-dir", default=None)
     ap.add_argument("--rank-mode", choices=("v2", "v3"), default="v3")
+    ap.add_argument("--b1-triage", choices=("off", "cached", "live"), default="off")
+    ap.add_argument("--b1-scan-json", default=None)
+    ap.add_argument("--b1-arm-db", default=None)
+    ap.add_argument("--b1-arm64-db", default=None)
+    ap.add_argument("--b1-cache-dir", default=None)
+    ap.add_argument("--b1-budget", type=int, default=120)
     ap.add_argument("--jobs", type=int, default=16)
     args = ap.parse_args(argv)
     sys.setrecursionlimit(20000)
@@ -328,6 +426,12 @@ def main(argv=None):
         ec_domain_mode=args.ec_domain,
         ec_archive_dir=args.ec_archive_dir,
         rank_mode=args.rank_mode,
+        b1_triage_mode=args.b1_triage,
+        b1_scan_json=args.b1_scan_json,
+        b1_arm_db=args.b1_arm_db,
+        b1_arm64_db=args.b1_arm64_db,
+        b1_cache_dir=args.b1_cache_dir,
+        b1_budget=args.b1_budget,
         jobs=args.jobs,
     )
     print(
