@@ -1,0 +1,196 @@
+{
+  "experiment": "b1width_20261206",
+  "plan_ref": "plan20_20261206 (Round 3: B1 cross-build arm vs arm64 width-divergent narrowing pilot)",
+  "verdict": "B1_SIDECAR_ONLY_HONEST_STOP",
+  "promote_to_main_pipeline": false,
+  "stop_reasons": [
+    "G0_P2_NO_PAIRED_BUILD_EVIDENCE: P2_W_dmacma (121f9fd1c308) target functions are under #ifdef CONFIG_DMA_NUMA_CMA (depends on NUMA), which arch/arm cannot enable and arm64_widemte2 disables; primary bug phys_addr_t->int is B2 equal-width truncation across all 64-bit NUMA arches.",
+    "G1_EXCEEDED_FAMILY_BUDGET: tree-wide df2908090cda arm vs arm64 scan yielded 52 unique B1 families (> 20 frozen ceiling); per frozen criteria, stop without truncating top-20 and keep B1 strictly in sidecar (default=off)."
+  ],
+  "G0_p2_proof_and_fixtures": {
+    "p2_kconfig_proof": {
+      "rev": "121f9fd1c308",
+      "target_file": "kernel/dma/contiguous.c",
+      "target_functions": [
+        "early_numa_cma",
+        "dma_numa_cma_reserve"
+      ],
+      "ifdef_guard": "CONFIG_DMA_NUMA_CMA",
+      "dma_numa_cma_depends_on_numa": true,
+      "arch_arm_defines_config_numa": false,
+      "arm_widearm2_has_dma_numa_cma": false,
+      "arm64_widemte2_has_dma_numa_cma": false,
+      "any_32bit_arch_supports_numa_and_phys64": false,
+      "primary_bug_classification": "B2_equal_width_truncation (phys_addr_t 64-bit -> int 32-bit on all 64-bit NUMA arches)",
+      "paired_arm_arm64_build_evidence_possible": false,
+      "builds_saved": 2
+    },
+    "fixtures_total": 14,
+    "fixtures_passed": 14,
+    "b2_false_admissions": 0,
+    "round2_regression_zero": true,
+    "pass": true
+  },
+  "G1_df_treewide_b1_pilot": {
+    "rev": "df2908090cda",
+    "narrow_build": "df2908090cda_arm_widearm2",
+    "wide_build": "df2908090cda_arm64_widemte2",
+    "seconds": 211.6,
+    "funnel": {
+      "shared_common_units": 2501,
+      "arm_units_parsed": 2500,
+      "raw_narrowing_arm": 255,
+      "excl_no_consumer": 112,
+      "arm_surviving_candidates": 116,
+      "excl_fits_guard": 6,
+      "excl_explicit_cast": 19,
+      "excl_expr_fits": 1,
+      "excl_bool": 1,
+      "arm64_units_to_verify": 70,
+      "arm64_units_parsed": 70,
+      "unmatched_in_arm64": 6,
+      "b1_divergent_candidates": 58,
+      "rejected_b2_equal_width": 52,
+      "b1_unique_families": 52
+    },
+    "qualified_rows": 58,
+    "unique_families": 52,
+    "budget_ceiling": 20,
+    "exceeded_budget": true,
+    "pass_budget_gate": false,
+    "diagnostic_breakdown_post_stop": {
+      "by_site_kind": {
+        "call_arg": 31,
+        "assign": 18,
+        "return": 8,
+        "var_init": 1
+      },
+      "by_top_dir": {
+        "block": 2,
+        "drivers": 32,
+        "fs": 9,
+        "ipc": 1,
+        "kernel": 6,
+        "lib": 2,
+        "mm": 6
+      },
+      "top_callees": [
+        [
+          "resource_size",
+          19
+        ],
+        [
+          "div_u64",
+          6
+        ],
+        [
+          "div64_u64",
+          3
+        ],
+        [
+          "u64_stats_read",
+          3
+        ],
+        [
+          "i_size_read",
+          3
+        ],
+        [
+          "inode_query_iversion",
+          3
+        ],
+        [
+          "simple_strtoull",
+          2
+        ],
+        [
+          "gic_cpu_to_affinity",
+          2
+        ],
+        [
+          "sg_phys",
+          2
+        ],
+        [
+          "bdev_nr_sectors",
+          1
+        ],
+        [
+          "efi_to_phys",
+          1
+        ],
+        [
+          "elf_hdr_get_e_phoff",
+          1
+        ],
+        [
+          "percpu_counter_read_positive",
+          1
+        ],
+        [
+          "wb_stat_sum",
+          1
+        ],
+        [
+          "iomap_length",
+          1
+        ]
+      ],
+      "assign_var_init_rows": 19,
+      "assign_var_init_unique_families": 18,
+      "known_registered_bugs_rediscovered_in_sidecar": [
+        {
+          "bug_id": "B-2026-11-28-2 (merged 1d33d7e3c786)",
+          "file": "kernel/crash_core.c",
+          "line": 488,
+          "func": "crash_shrink_memory",
+          "callee": "crash_resource_size",
+          "site_kind": "assign"
+        },
+        {
+          "bug_id": "B-2026-11-28-1 (rcutl_20261128)",
+          "file": "kernel/rcu/srcutree.c",
+          "line": 1257,
+          "func": "srcu_should_expedite",
+          "callee": "ktime_get_mono_fast_ns",
+          "site_kind": "assign"
+        }
+      ],
+      "notable_sidecar_leads_unverified": [
+        "drivers/tee/optee/protmem.c:175 protmem_pool_op_dyn_free (sg_phys -> gen_pool_free unsigned long)",
+        "drivers/tee/tee_heap.c:429 protmem_pool_op_static_free (sg_phys -> gen_pool_free unsigned long)",
+        "drivers/firmware/efi/efi-init.c:115 uefi_init (efi_to_phys -> efi_systab_report_header unsigned long)"
+      ]
+    }
+  },
+  "G2_mainline_admission_decision": {
+    "admitted_to_main_queue": false,
+    "reason": "Honest stop triggered by G0 (P2 lacks paired arm/arm64 build evidence) and G1 (52 unique families > 20 budget ceiling); B1 kept strictly as default-off experimental sidecar module, preserving 0 impact on Round 2 active queue (Top 35/Top 99 0 rebound, 0 GT loss)."
+  },
+  "G3_discipline": {
+    "new_llm_calls": 0,
+    "new_kernel_builds": 0,
+    "criteria_sha256": "076415f5f110515d2a59c6c10f0ffa574a025e1ae761c900b87c10e152073eee",
+    "criteria_intact": true,
+    "frozen_refs_count": 7,
+    "frozen_refs_all_intact": true,
+    "linux_repo_head": "df2908090cda",
+    "linux_repo_clean": true,
+    "temp_cc_cleaned": [
+      {
+        "file": "cc_arm.json",
+        "bytes_removed": 12683156
+      },
+      {
+        "file": "cc_arm64.json",
+        "bytes_removed": 14172119
+      }
+    ],
+    "code_sha256": {
+      "static_analyzer/b1_width.py": "cdb8012a025410a3dfbb8bf554fdee5de49342daf3a0af6d74f363bf049a2d7c",
+      "experiments/case_taxonomy/b1width_20261206/run_round3.py": "1f7d454899211856c368d496a2d8b748452f6612a65678ba1123a5875c67243e",
+      "experiments/case_taxonomy/b1width_20261206/finalize_round3.py": "25e7b984dcdd824fb2fdb50b7b990c78f8ec589c0f3ea1a55f44cbe3bc4f7eff"
+    },
+    "pass": true
+  }
+}

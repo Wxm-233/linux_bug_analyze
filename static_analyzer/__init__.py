@@ -1,6 +1,9 @@
 """Standalone static analyzer core package (converged from case_taxonomy rounds)."""
 from . import (
     anyver_recv,
+    ec_domain,
+    go_checker,
+    noise_filter,
     pipeline,
     postproc,
     ranker,
@@ -9,6 +12,7 @@ from . import (
     req_extract,
     textutil,
     upstream_scan,
+    ws_consumer,
     ws_merge,
 )
 
@@ -21,6 +25,10 @@ __all__ = [
     "upstream_scan",
     "ranker",
     "recv_candidates",
+    "ws_consumer",
     "ws_merge",
+    "noise_filter",
+    "ec_domain",
+    "go_checker",
     "pipeline",
 ]

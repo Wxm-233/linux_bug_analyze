@@ -1,0 +1,2081 @@
+{
+  "seed": 20261205,
+  "total_packets": 54,
+  "unique_candidates": 46,
+  "packets": [
+    {
+      "packet_id": "B001",
+      "rev": "1a087033a6ba",
+      "engine": "XV",
+      "check": "资源状态失配",
+      "file": "mm/madvise.c",
+      "line": 349,
+      "func": "madvise_folio_pte_batch",
+      "arch": "",
+      "sig": "lift|folio_pte_batch_flags@3|pte_pfn|*ptentp",
+      "resource": "页表项 `*ptentp`（经辅助函数 folio_pte_batch_flags() 第 4 个参数传入，folio_pte_batch_flags 内部对它调用 pte_pfn()）",
+      "prop": "调用 pte_pfn() 时该项是 present 项（只读 present 项的接口）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl"
+          ]
+        },
+        {
+          "build": "arm64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w"
+          ]
+        },
+        {
+          "build": "powerpc",
+          "verdict": "实证",
+          "bad": []
+        }
+      ],
+      "snippet": "  331: \tif (!vma->vm_file)\n  332: \t\treturn false;\n  333: \t/*\n  334: \t * paging out pagecache only for non-anonymous mappings that correspond\n  335: \t * to the files the calling process could (if tried) open for writing;\n  336: \t * otherwise we'd be including shared non-exclusive mappings, which\n  337: \t * opens a side channel.\n  338: \t */\n  339: \treturn file_owner_or_capable(vma->vm_file) ||\n  340: \t       file_permission(vma->vm_file, MAY_WRITE) == 0;\n  341: }\n  342: \n  343: static inline int madvise_folio_pte_batch(unsigned long addr, unsigned long end,\n  344: \t\t\t\t\t  struct folio *folio, pte_t *ptep,\n  345: \t\t\t\t\t  pte_t *ptentp)\n  346: {\n  347: \tint max_nr = (end - addr) / PAGE_SIZE;\n  348: \n  349: \treturn folio_pte_batch_flags(folio, NULL, ptep, ptentp, max_nr,\n  350: \t\t\t\t     FPB_MERGE_YOUNG_DIRTY);\n  351: }\n  352: \n  353: static int madvise_cold_or_pageout_pte_range(pmd_t *pmd,\n  354: \t\t\t\tunsigned long addr, unsigned long end,\n  355: \t\t\t\tstruct mm_walk *walk)\n  356: {\n  357: \tstruct madvise_walk_private *private = walk->private;\n  358: \tstruct mmu_gather *tlb = private->tlb;\n  359: \tbool pageout = private->pageout;\n  360: \tstruct mm_struct *mm = tlb->mm;\n  361: \tstruct vm_area_struct *vma = walk->vma;\n  362: \tpte_t *start_pte, *pte, ptent;\n  363: \tspinlock_t *ptl;\n  364: \tstruct folio *folio = NULL;\n  365: \tLIST_HEAD(folio_list);\n  366: \tbool pageout_anon_only_filter;\n  367: \tunsigned int batch_count = 0;"
+    },
+    {
+      "packet_id": "B002",
+      "rev": "121f9fd1c308",
+      "engine": "EC",
+      "check": "资源状态失配",
+      "file": "arch/hexagon/include/asm/pgtable.h",
+      "line": 304,
+      "func": "pte_mkexec",
+      "arch": "hexagon",
+      "sig": "EC|PT|pte_mkexec|改变→保持|pte_exec|组合 1|构建 hexagon",
+      "resource": "调用 pte_mkexec() 前后的页表项（构建 hexagon）",
+      "prop": "pte_mkexec() 对 pte_exec() 的影响与多数架构一致（多数：改变，本构建：保持）",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  286: \treturn pte;\n  287: }\n  288: \n  289: /* pte_wrprotect - mark page as not writable */\n  290: static inline pte_t pte_wrprotect(pte_t pte)\n  291: {\n  292: \tpte_val(pte) &= ~_PAGE_WRITE;\n  293: \treturn pte;\n  294: }\n  295: \n  296: /* pte_mkwrite - mark page as writable */\n  297: static inline pte_t pte_mkwrite_novma(pte_t pte)\n  298: {\n  299: \tpte_val(pte) |= _PAGE_WRITE;\n  300: \treturn pte;\n  301: }\n  302: \n  303: /* pte_mkexec - mark PTE as executable */\n  304: static inline pte_t pte_mkexec(pte_t pte)\n  305: {\n  306: \tpte_val(pte) |= _PAGE_EXECUTE;\n  307: \treturn pte;\n  308: }\n  309: \n  310: /* pte_read - \"is PTE marked as readable?\" */\n  311: static inline int pte_read(pte_t pte)\n  312: {\n  313: \treturn pte_val(pte) & _PAGE_READ;\n  314: }\n  315: \n  316: /* pte_write - \"is PTE marked as writable?\" */\n  317: static inline int pte_write(pte_t pte)\n  318: {\n  319: \treturn pte_val(pte) & _PAGE_WRITE;\n  320: }\n  321: \n  322: "
+    },
+    {
+      "packet_id": "B003",
+      "rev": "121f9fd1c308",
+      "engine": "XV",
+      "check": "资源状态失配",
+      "file": "mm/huge_memory.c",
+      "line": 1796,
+      "func": "touch_pmd",
+      "arch": "",
+      "sig": "dom|pmd_mkyoung|*pmd",
+      "resource": "页表项 `*pmd`（交给 pmd_mkyoung()）",
+      "prop": "调用 pmd_mkyoung() 时该项是 present 项（修改接口，用在非 present 项上会把项改坏）",
+      "path_outcome": "未知",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "powerpc",
+          "verdict": "未知",
+          "bad": null
+        }
+      ],
+      "snippet": " 1778: }\n 1779: EXPORT_SYMBOL_GPL(vmf_insert_folio_pud);\n 1780: #endif /* CONFIG_HAVE_ARCH_TRANSPARENT_HUGEPAGE_PUD */\n 1781: \n 1782: /**\n 1783:  * touch_pmd - Mark page table pmd entry as accessed and dirty (for write)\n 1784:  * @vma: The VMA covering @addr\n 1785:  * @addr: The virtual address\n 1786:  * @pmd: pmd pointer into the page table mapping @addr\n 1787:  * @write: Whether it's a write access\n 1788:  *\n 1789:  * Return: whether the pmd entry is changed\n 1790:  */\n 1791: bool touch_pmd(struct vm_area_struct *vma, unsigned long addr,\n 1792: \t       pmd_t *pmd, bool write)\n 1793: {\n 1794: \tpmd_t entry;\n 1795: \n 1796: \tentry = pmd_mkyoung(*pmd);\n 1797: \tif (write)\n 1798: \t\tentry = pmd_mkdirty(entry);\n 1799: \tif (pmdp_set_access_flags(vma, addr & HPAGE_PMD_MASK,\n 1800: \t\t\t\t  pmd, entry, write)) {\n 1801: \t\tupdate_mmu_cache_pmd(vma, addr, pmd);\n 1802: \t\treturn true;\n 1803: \t}\n 1804: \n 1805: \treturn false;\n 1806: }\n 1807: \n 1808: static void copy_huge_non_present_pmd(\n 1809: \t\tstruct mm_struct *dst_mm, struct mm_struct *src_mm,\n 1810: \t\tpmd_t *dst_pmd, pmd_t *src_pmd, unsigned long addr,\n 1811: \t\tstruct vm_area_struct *dst_vma, struct vm_area_struct *src_vma,\n 1812: \t\tpmd_t pmd, pgtable_t pgtable)\n 1813: {\n 1814: \tsoftleaf_t entry = softleaf_from_pmd(pmd);"
+    },
+    {
+      "packet_id": "B004",
+      "rev": "07b4377bdbe7",
+      "engine": "XV",
+      "check": "资源状态失配",
+      "file": "mm/rmap.c",
+      "line": 1977,
+      "func": "folio_unmap_pte_batch",
+      "arch": "",
+      "sig": "lift|folio_pte_batch_flags@2|pte_young|*pvmw->pte",
+      "resource": "页表项 `*pvmw->pte`（经辅助函数 folio_pte_batch_flags() 第 3 个参数传入，folio_pte_batch_flags 内部对它调用 pte_young()）",
+      "prop": "调用 pte_young() 时该项是 present 项（只读 present 项的接口）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "实证",
+          "bad": [
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "x86_64",
+          "verdict": "实证",
+          "bad": []
+        },
+        {
+          "build": "arm64",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "plain/marker",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "sd/marker",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "arm",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w"
+          ]
+        },
+        {
+          "build": "powerpc",
+          "verdict": "实证",
+          "bad": []
+        }
+      ],
+      "snippet": " 1959: \tmax_nr = (end_addr - addr) >> PAGE_SHIFT;\n 1960: \n 1961: \t/* We only support lazyfree or file folios batching for now ... */\n 1962: \tif (folio_test_anon(folio) && folio_test_swapbacked(folio))\n 1963: \t\treturn 1;\n 1964: \n 1965: \tif (pte_unused(pte))\n 1966: \t\treturn 1;\n 1967: \n 1968: \tif (userfaultfd_wp(vma))\n 1969: \t\treturn 1;\n 1970: \n 1971: \t/*\n 1972: \t * If unmap fails, we need to restore the ptes. To avoid accidentally\n 1973: \t * upgrading write permissions for ptes that were not originally\n 1974: \t * writable, and to avoid losing the soft-dirty bit, use the\n 1975: \t * appropriate FPB flags.\n 1976: \t */\n 1977: \treturn folio_pte_batch_flags(folio, vma, pvmw->pte, &pte, max_nr,\n 1978: \t\t\t\t     FPB_RESPECT_WRITE | FPB_RESPECT_SOFT_DIRTY);\n 1979: }\n 1980: \n 1981: /*\n 1982:  * @arg: enum ttu_flags will be passed to this argument\n 1983:  */\n 1984: static bool try_to_unmap_one(struct folio *folio, struct vm_area_struct *vma,\n 1985: \t\t     unsigned long address, void *arg)\n 1986: {\n 1987: \tstruct mm_struct *mm = vma->vm_mm;\n 1988: \tDEFINE_FOLIO_VMA_WALK(pvmw, folio, vma, address, 0);\n 1989: \tbool anon_exclusive, ret = true;\n 1990: \tpte_t pteval;\n 1991: \tstruct page *subpage;\n 1992: \tstruct mmu_notifier_range range;\n 1993: \tenum ttu_flags flags = (enum ttu_flags)(long)arg;\n 1994: \tunsigned long nr_pages = 1, end_addr;\n 1995: \tunsigned long pfn;"
+    },
+    {
+      "packet_id": "B005",
+      "rev": "1a087033a6ba",
+      "engine": "P1",
+      "check": "资源状态失配",
+      "file": "mm/gup.c",
+      "line": 689,
+      "func": "can_follow_write_pmd",
+      "arch": "",
+      "sig": "pmd_write|pmd",
+      "resource": "页表项 `pmd`（交给 pmd_write()）",
+      "prop": "调用 pmd_write() 时该项是 present 项（pmd_write 只对 present 项有定义）",
+      "path_outcome": "已证明满足",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "powerpc",
+          "verdict": "未知",
+          "bad": null
+        }
+      ],
+      "snippet": "  671: \tif (!pud_write(pud) && gup_must_unshare(vma, flags, page))\n  672: \t\treturn ERR_PTR(-EMLINK);\n  673: \n  674: \tret = try_grab_folio(page_folio(page), 1, flags);\n  675: \tif (ret)\n  676: \t\tpage = ERR_PTR(ret);\n  677: \telse\n  678: \t\t*page_mask = HPAGE_PUD_NR - 1;\n  679: \n  680: \treturn page;\n  681: }\n  682: \n  683: /* FOLL_FORCE can write to even unwritable PMDs in COW mappings. */\n  684: static inline bool can_follow_write_pmd(pmd_t pmd, struct page *page,\n  685: \t\t\t\t\tstruct vm_area_struct *vma,\n  686: \t\t\t\t\tunsigned int flags)\n  687: {\n  688: \t/* If the pmd is writable, we can write to the page. */\n  689: \tif (pmd_write(pmd))\n  690: \t\treturn true;\n  691: \n  692: \tif (!can_follow_write_common(page, vma, flags))\n  693: \t\treturn false;\n  694: \n  695: \t/* ... and a write-fault isn't required for other reasons. */\n  696: \tif (pmd_needs_soft_dirty_wp(vma, pmd))\n  697: \t\treturn false;\n  698: \treturn !userfaultfd_huge_pmd_wp(vma, pmd);\n  699: }\n  700: \n  701: static struct page *follow_huge_pmd(struct vm_area_struct *vma,\n  702: \t\t\t\t    unsigned long addr, pmd_t *pmd,\n  703: \t\t\t\t    unsigned int flags,\n  704: \t\t\t\t    unsigned long *page_mask)\n  705: {\n  706: \tstruct mm_struct *mm = vma->vm_mm;\n  707: \tpmd_t pmdval = *pmd;"
+    },
+    {
+      "packet_id": "B006",
+      "rev": "121f9fd1c308",
+      "engine": "P1",
+      "check": "资源状态失配",
+      "file": "mm/vmscan.c",
+      "line": 3365,
+      "func": "get_pte_pfn",
+      "arch": "",
+      "sig": "pte_pfn|pte",
+      "resource": "页表项 `pte`（交给 pte_pfn()）",
+      "prop": "调用 pte_pfn() 时该项是 present 项（pte_pfn 只对 present 项有定义）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl"
+          ]
+        },
+        {
+          "build": "arm64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w"
+          ]
+        },
+        {
+          "build": "powerpc",
+          "verdict": "实证",
+          "bad": []
+        }
+      ],
+      "snippet": " 3347: \t\tif (end && end <= args->vma->vm_start)\n 3348: \t\t\treturn false;\n 3349: \n 3350: \t\tif (should_skip_vma(args->vma->vm_start, args->vma->vm_end, args))\n 3351: \t\t\tcontinue;\n 3352: \n 3353: \t\t*vm_start = max(start, args->vma->vm_start);\n 3354: \t\t*vm_end = min(end - 1, args->vma->vm_end - 1) + 1;\n 3355: \n 3356: \t\treturn true;\n 3357: \t}\n 3358: \n 3359: \treturn false;\n 3360: }\n 3361: \n 3362: static unsigned long get_pte_pfn(pte_t pte, struct vm_area_struct *vma, unsigned long addr,\n 3363: \t\t\t\t struct pglist_data *pgdat)\n 3364: {\n 3365: \tunsigned long pfn = pte_pfn(pte);\n 3366: \n 3367: \tVM_WARN_ON_ONCE(addr < vma->vm_start || addr >= vma->vm_end);\n 3368: \n 3369: \tif (!pte_present(pte) || is_zero_pfn(pfn))\n 3370: \t\treturn -1;\n 3371: \n 3372: \tif (WARN_ON_ONCE(pte_special(pte)))\n 3373: \t\treturn -1;\n 3374: \n 3375: \tif (!pte_young(pte) && !mm_has_notifiers(vma->vm_mm))\n 3376: \t\treturn -1;\n 3377: \n 3378: \tif (WARN_ON_ONCE(!pfn_valid(pfn)))\n 3379: \t\treturn -1;\n 3380: \n 3381: \tif (pfn < pgdat->node_start_pfn || pfn >= pgdat_end_pfn(pgdat))\n 3382: \t\treturn -1;\n 3383: "
+    },
+    {
+      "packet_id": "B007",
+      "rev": "1a087033a6ba",
+      "engine": "EC",
+      "check": "资源状态失配",
+      "file": "arch/loongarch/include/asm/pgtable.h",
+      "line": 601,
+      "func": "pmd_mkinvalid",
+      "arch": "loongarch",
+      "sig": "EC|PT|pmd_mkinvalid|保持→改变|pmd_young|组合 1|构建 loongarch",
+      "resource": "调用 pmd_mkinvalid() 前后的页表项（构建 loongarch）",
+      "prop": "pmd_mkinvalid() 对 pmd_young() 的影响与多数架构一致（多数：保持，本构建：改变）",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  583: \n  584: static inline struct page *pmd_page(pmd_t pmd)\n  585: {\n  586: \tif (pmd_trans_huge(pmd))\n  587: \t\treturn pfn_to_page(pmd_pfn(pmd));\n  588: \n  589: \treturn pfn_to_page(pmd_phys(pmd) >> PAGE_SHIFT);\n  590: }\n  591: \n  592: static inline pmd_t pmd_modify(pmd_t pmd, pgprot_t newprot)\n  593: {\n  594: \tif (pmd_val(pmd) & _PAGE_DIRTY)\n  595: \t\tpmd_val(pmd) |= _PAGE_MODIFIED;\n  596: \n  597: \treturn __pmd((pmd_val(pmd) & _HPAGE_CHG_MASK) |\n  598: \t\t     (pgprot_val(newprot) & ~_HPAGE_CHG_MASK));\n  599: }\n  600: \n  601: static inline pmd_t pmd_mkinvalid(pmd_t pmd)\n  602: {\n  603: \tpmd_val(pmd) |= _PAGE_PRESENT_INVALID;\n  604: \tpmd_val(pmd) &= ~(_PAGE_PRESENT | _PAGE_VALID | _PAGE_DIRTY | _PAGE_PROTNONE);\n  605: \n  606: \treturn pmd;\n  607: }\n  608: \n  609: /*\n  610:  * The generic version pmdp_huge_get_and_clear uses a version of pmd_clear() with a\n  611:  * different prototype.\n  612:  */\n  613: #define __HAVE_ARCH_PMDP_HUGE_GET_AND_CLEAR\n  614: static inline pmd_t pmdp_huge_get_and_clear(struct mm_struct *mm,\n  615: \t\t\t\t\t    unsigned long address, pmd_t *pmdp)\n  616: {\n  617: \tpmd_t old = pmdp_get(pmdp);\n  618: \n  619: \tpmd_clear(pmdp);"
+    },
+    {
+      "packet_id": "B008",
+      "rev": "07b4377bdbe7",
+      "engine": "ORD",
+      "check": "资源状态失配",
+      "file": "mm/swapfile.c",
+      "line": 761,
+      "func": "relocate_cluster",
+      "arch": "",
+      "sig": "SWAPFILE_CLUSTER",
+      "resource": "由页大小派生的阶数/大小 SWAPFILE_CLUSTER",
+      "prop": "在每种“架构 × 页大小”下都不超过页缓存上限 MAX_PAGECACHE_ORDER",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  743: static void partial_free_cluster(struct swap_info_struct *si,\n  744: \t\t\t\t struct swap_cluster_info *ci)\n  745: {\n  746: \tVM_BUG_ON(!ci->count || ci->count == SWAPFILE_CLUSTER);\n  747: \tlockdep_assert_held(&ci->lock);\n  748: \n  749: \tif (ci->flags != CLUSTER_FLAG_NONFULL)\n  750: \t\tmove_cluster(si, ci, &si->nonfull_clusters[ci->order],\n  751: \t\t\t     CLUSTER_FLAG_NONFULL);\n  752: }\n  753: \n  754: /*\n  755:  * Must be called after allocation, moves the cluster to full or frag list.\n  756:  * Note: allocation doesn't acquire si lock, and may drop the ci lock for\n  757:  * reclaim, so the cluster could be any where when called.\n  758:  */\n  759: static void relocate_cluster(struct swap_info_struct *si,\n  760: \t\t\t     struct swap_cluster_info *ci)\n  761: {\n  762: \tlockdep_assert_held(&ci->lock);\n  763: \n  764: \t/* Discard cluster must remain off-list or on discard list */\n  765: \tif (cluster_is_discard(ci))\n  766: \t\treturn;\n  767: \n  768: \tif (!ci->count) {\n  769: \t\tif (ci->flags != CLUSTER_FLAG_FREE)\n  770: \t\t\tfree_cluster(si, ci);\n  771: \t} else if (ci->count != SWAPFILE_CLUSTER) {\n  772: \t\tif (ci->flags != CLUSTER_FLAG_FRAG)\n  773: \t\t\tmove_cluster(si, ci, &si->frag_clusters[ci->order],\n  774: \t\t\t\t     CLUSTER_FLAG_FRAG);\n  775: \t} else {\n  776: \t\tif (ci->flags != CLUSTER_FLAG_FULL)\n  777: \t\t\tmove_cluster(si, ci, &si->full_clusters,\n  778: \t\t\t\t     CLUSTER_FLAG_FULL);\n  779: \t}"
+    },
+    {
+      "packet_id": "B009",
+      "rev": "121f9fd1c308",
+      "engine": "XV",
+      "check": "资源状态失配",
+      "file": "mm/migrate.c",
+      "line": 387,
+      "func": "remove_migration_pte",
+      "arch": "",
+      "sig": "dom|pte_swp_soft_dirty|*pvmw.pte",
+      "resource": "页表项 `*pvmw.pte`（交给 pte_swp_soft_dirty()）",
+      "prop": "调用 pte_swp_soft_dirty() 时该项是非 present 且非空的交换格式项（pte_swp_soft_dirty 只对交换格式项有定义）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "实证",
+          "bad": []
+        },
+        {
+          "build": "x86_64",
+          "verdict": "实证",
+          "bad": []
+        },
+        {
+          "build": "arm64",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "powerpc",
+          "verdict": "实证",
+          "bad": []
+        }
+      ],
+      "snippet": "  369: \t\t\t\t\t!folio_test_pmd_mappable(folio), folio);\n  370: \t\t\tremove_migration_pmd(&pvmw, new);\n  371: \t\t\tcontinue;\n  372: \t\t}\n  373: #endif\n  374: \t\told_pte = ptep_get(pvmw.pte);\n  375: \t\tif (rmap_walk_arg->map_unused_to_zeropage &&\n  376: \t\t    try_to_map_unused_to_zeropage(&pvmw, folio, old_pte, idx))\n  377: \t\t\tcontinue;\n  378: \n  379: \t\tfolio_get(folio);\n  380: \t\tpte = mk_pte(new, READ_ONCE(vma->vm_page_prot));\n  381: \n  382: \t\tentry = softleaf_from_pte(old_pte);\n  383: \t\tif (!softleaf_is_migration_young(entry))\n  384: \t\t\tpte = pte_mkold(pte);\n  385: \t\tif (folio_test_dirty(folio) && softleaf_is_migration_dirty(entry))\n  386: \t\t\tpte = pte_mkdirty(pte);\n  387: \t\tif (pte_swp_soft_dirty(old_pte))\n  388: \t\t\tpte = pte_mksoft_dirty(pte);\n  389: \t\telse\n  390: \t\t\tpte = pte_clear_soft_dirty(pte);\n  391: \n  392: \t\tif (softleaf_is_migration_write(entry))\n  393: \t\t\tpte = pte_mkwrite(pte, vma);\n  394: \t\telse if (pte_swp_uffd_wp(old_pte))\n  395: \t\t\tpte = pte_mkuffd_wp(pte);\n  396: \n  397: \t\tif (folio_test_anon(folio) && !softleaf_is_migration_read(entry))\n  398: \t\t\trmap_flags |= RMAP_EXCLUSIVE;\n  399: \n  400: \t\tif (unlikely(is_device_private_page(new))) {\n  401: \t\t\tif (pte_write(pte))\n  402: \t\t\t\tentry = make_writable_device_private_entry(\n  403: \t\t\t\t\t\t\tpage_to_pfn(new));\n  404: \t\t\telse\n  405: \t\t\t\tentry = make_readable_device_private_entry("
+    },
+    {
+      "packet_id": "B010",
+      "rev": "121f9fd1c308",
+      "engine": "ORD",
+      "check": "资源状态失配",
+      "file": "mm/shmem.c",
+      "line": 1794,
+      "func": "shmem_hpage_pmd_enabled",
+      "arch": "",
+      "sig": "HPAGE_PMD_ORDER",
+      "resource": "由页大小派生的阶数/大小 HPAGE_PMD_ORDER",
+      "prop": "在每种“架构 × 页大小”下都不超过页缓存上限 MAX_PAGECACHE_ORDER",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": " 1776: \t\t\tpgoff_t index, unsigned int order, pgoff_t *ilx);\n 1777: \n 1778: static struct folio *shmem_swapin_cluster(swp_entry_t swap, gfp_t gfp,\n 1779: \t\t\tstruct shmem_inode_info *info, pgoff_t index)\n 1780: {\n 1781: \tstruct mempolicy *mpol;\n 1782: \tpgoff_t ilx;\n 1783: \tstruct folio *folio;\n 1784: \n 1785: \tmpol = shmem_get_pgoff_policy(info, index, 0, &ilx);\n 1786: \tfolio = swap_cluster_readahead(swap, gfp, mpol, ilx);\n 1787: \tmpol_cond_put(mpol);\n 1788: \n 1789: \treturn folio;\n 1790: }\n 1791: \n 1792: #ifdef CONFIG_TRANSPARENT_HUGEPAGE\n 1793: bool shmem_hpage_pmd_enabled(void)\n 1794: {\n 1795: \tif (shmem_huge == SHMEM_HUGE_DENY)\n 1796: \t\treturn false;\n 1797: \tif (test_bit(HPAGE_PMD_ORDER, &huge_shmem_orders_always))\n 1798: \t\treturn true;\n 1799: \tif (test_bit(HPAGE_PMD_ORDER, &huge_shmem_orders_madvise))\n 1800: \t\treturn true;\n 1801: \tif (test_bit(HPAGE_PMD_ORDER, &huge_shmem_orders_within_size))\n 1802: \t\treturn true;\n 1803: \tif (test_bit(HPAGE_PMD_ORDER, &huge_shmem_orders_inherit) &&\n 1804: \t    shmem_huge != SHMEM_HUGE_NEVER)\n 1805: \t\treturn true;\n 1806: \n 1807: \treturn false;\n 1808: }\n 1809: \n 1810: unsigned long shmem_allowable_huge_orders(struct inode *inode,\n 1811: \t\t\t\tstruct vm_area_struct *vma, pgoff_t index,\n 1812: \t\t\t\tloff_t write_end, bool shmem_huge_force)"
+    },
+    {
+      "packet_id": "B011",
+      "rev": "1a087033a6ba",
+      "engine": "EC",
+      "check": "类型或位宽失配",
+      "file": "arch/riscv/include/asm/pgtable.h",
+      "line": 330,
+      "func": "pfn_pte",
+      "arch": "riscv",
+      "sig": "EC|PT|pfn_pte|截断:pfn|组合 89|构建 riscv64_thp",
+      "resource": "pfn_pte() 编码的 pfn 字段（构建 riscv64_thp）",
+      "prop": "合法范围内的值编码后再解码能原样读回，不被截断",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  312: }\n  313: \n  314: #endif /* CONFIG_RISCV_ISA_SVNAPOT */\n  315: \n  316: /* Yields the page frame number (PFN) of a page table entry */\n  317: static inline unsigned long pte_pfn(pte_t pte)\n  318: {\n  319: \tunsigned long res  = __page_val_to_pfn(pte_val(pte));\n  320: \n  321: \tif (has_svnapot() && pte_napot(pte))\n  322: \t\tres = res & (res - 1UL);\n  323: \n  324: \treturn res;\n  325: }\n  326: \n  327: #define pte_page(x)     pfn_to_page(pte_pfn(x))\n  328: \n  329: /* Constructs a page table entry */\n  330: static inline pte_t pfn_pte(unsigned long pfn, pgprot_t prot)\n  331: {\n  332: \tunsigned long prot_val = pgprot_val(prot);\n  333: \n  334: \tALT_THEAD_PMA(prot_val);\n  335: \n  336: \treturn __pte((pfn << _PAGE_PFN_SHIFT) | prot_val);\n  337: }\n  338: \n  339: #define pte_pgprot pte_pgprot\n  340: static inline pgprot_t pte_pgprot(pte_t pte)\n  341: {\n  342: \tunsigned long pfn = pte_pfn(pte);\n  343: \n  344: \treturn __pgprot(pte_val(pfn_pte(pfn, __pgprot(0))) ^ pte_val(pte));\n  345: }\n  346: \n  347: static inline int pte_present(pte_t pte)\n  348: {"
+    },
+    {
+      "packet_id": "B012",
+      "rev": "1a087033a6ba",
+      "engine": "XV",
+      "check": "资源状态失配",
+      "file": "mm/internal.h",
+      "line": 385,
+      "func": "folio_pte_batch_flags",
+      "arch": "",
+      "sig": "dom|pte_mkyoung|*ptentp",
+      "resource": "页表项 `*ptentp`（交给 pte_mkyoung()）",
+      "prop": "调用 pte_mkyoung() 时该项是 present 项（修改接口，用在非 present 项上会把项改坏）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "plain/marker",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "sd/marker"
+          ]
+        },
+        {
+          "build": "x86_64",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "plain/marker",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "sd/marker",
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "arm64",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "sd/swap",
+            "ex/swap"
+          ]
+        },
+        {
+          "build": "arm",
+          "verdict": "实证",
+          "bad": [
+            "plain/marker",
+            "sd/marker",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "powerpc",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "plain/marker",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "sd/marker",
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        }
+      ],
+      "snippet": "  367: \t\t\tbreak;\n  368: \n  369: \t\tif (flags & FPB_MERGE_WRITE)\n  370: \t\t\tany_writable |= pte_write(pte);\n  371: \t\tif (flags & FPB_MERGE_YOUNG_DIRTY) {\n  372: \t\t\tany_young |= pte_young(pte);\n  373: \t\t\tany_dirty |= pte_dirty(pte);\n  374: \t\t}\n  375: \n  376: \t\tcur_nr = pte_batch_hint(ptep, pte);\n  377: \t\texpected_pte = pte_advance_pfn(expected_pte, cur_nr);\n  378: \t\tptep += cur_nr;\n  379: \t\tnr += cur_nr;\n  380: \t}\n  381: \n  382: \tif (any_writable)\n  383: \t\t*ptentp = pte_mkwrite(*ptentp, vma);\n  384: \tif (any_young)\n  385: \t\t*ptentp = pte_mkyoung(*ptentp);\n  386: \tif (any_dirty)\n  387: \t\t*ptentp = pte_mkdirty(*ptentp);\n  388: \n  389: \treturn min(nr, max_nr);\n  390: }\n  391: \n  392: unsigned int folio_pte_batch(struct folio *folio, pte_t *ptep, pte_t pte,\n  393: \t\tunsigned int max_nr);\n  394: \n  395: /**\n  396:  * pte_move_swp_offset - Move the swap entry offset field of a swap pte\n  397:  *\t forward or backward by delta\n  398:  * @pte: The initial pte state; must be a swap entry\n  399:  * @delta: The direction and the offset we are moving; forward if delta\n  400:  *\t is positive; backward if delta is negative\n  401:  *\n  402:  * Moves the swap offset, while maintaining all other fields, including\n  403:  * swap type, and any swp pte bits. The resulting pte is returned."
+    },
+    {
+      "packet_id": "B013",
+      "rev": "1a087033a6ba",
+      "engine": "EC",
+      "check": "类型或位宽失配",
+      "file": "arch/powerpc/include/asm/book3s/32/pgtable.h",
+      "line": 365,
+      "func": "__swp_entry",
+      "arch": "powerpc",
+      "sig": "EC|SW|__swp_entry|截断:offset|组合 48|构建 ppc44x",
+      "resource": "__swp_entry() 编码的 offset 字段（构建 ppc44x）",
+      "prop": "合法范围内的值编码后再解码能原样读回，不被截断",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  347: \n  348: /*\n  349:  * Encode/decode swap entries and swap PTEs. Swap PTEs are all PTEs that\n  350:  * are !pte_none() && !pte_present().\n  351:  *\n  352:  * Format of swap PTEs (32bit PTEs):\n  353:  *\n  354:  *                         1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 3 3\n  355:  *   0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1\n  356:  *   <----------------- offset --------------------> < type -> E H P\n  357:  *\n  358:  *   E is the exclusive marker that is not stored in swap entries.\n  359:  *   _PAGE_PRESENT (P) and __PAGE_HASHPTE (H) must be 0.\n  360:  *\n  361:  * For 64bit PTEs, the offset is extended by 32bit.\n  362:  */\n  363: #define __swp_type(entry)\t\t((entry).val & 0x1f)\n  364: #define __swp_offset(entry)\t\t((entry).val >> 5)\n  365: #define __swp_entry(type, offset)\t((swp_entry_t) { ((type) & 0x1f) | ((offset) << 5) })\n  366: #define __pte_to_swp_entry(pte)\t\t((swp_entry_t) { pte_val(pte) >> 3 })\n  367: #define __swp_entry_to_pte(x)\t\t((pte_t) { (x).val << 3 })\n  368: \n  369: static inline bool pte_swp_exclusive(pte_t pte)\n  370: {\n  371: \treturn pte_val(pte) & _PAGE_SWP_EXCLUSIVE;\n  372: }\n  373: \n  374: static inline pte_t pte_swp_mkexclusive(pte_t pte)\n  375: {\n  376: \treturn __pte(pte_val(pte) | _PAGE_SWP_EXCLUSIVE);\n  377: }\n  378: \n  379: static inline pte_t pte_swp_clear_exclusive(pte_t pte)\n  380: {\n  381: \treturn __pte(pte_val(pte) & ~_PAGE_SWP_EXCLUSIVE);\n  382: }\n  383: "
+    },
+    {
+      "packet_id": "B014",
+      "rev": "121f9fd1c308",
+      "engine": "WS",
+      "check": "类型或位宽失配",
+      "file": "drivers/char/hpet.c",
+      "line": 930,
+      "func": "hpet_resources",
+      "arch": "i386",
+      "sig": "WS|T-down|ioremap#0|u64->resource_size_t",
+      "resource": "作为第 0 个实参传给 `ioremap()` 的值 `addr . address . minimum`（u64 → resource_size_t）",
+      "prop": "在这些 32 位构建上，这个值跨过边界时放得下目标类型，高位不被截掉",
+      "path_outcome": null,
+      "per_build_summary": [],
+      "snippet": "  912: \n  913: \thpetp->hp_delta = hpet_calibrate(hpetp);\n  914: \n  915: \treturn 0;\n  916: }\n  917: \n  918: static acpi_status hpet_resources(struct acpi_resource *res, void *data)\n  919: {\n  920: \tstruct hpet_data *hdp;\n  921: \tacpi_status status;\n  922: \tstruct acpi_resource_address64 addr;\n  923: \n  924: \thdp = data;\n  925: \n  926: \tstatus = acpi_resource_to_address64(res, &addr);\n  927: \n  928: \tif (ACPI_SUCCESS(status)) {\n  929: \t\thdp->hd_phys_address = addr.address.minimum;\n  930: \t\thdp->hd_address = ioremap(addr.address.minimum, addr.address.address_length);\n  931: \t\tif (!hdp->hd_address)\n  932: \t\t\treturn AE_ERROR;\n  933: \n  934: \t\tif (hpet_is_known(hdp)) {\n  935: \t\t\tiounmap(hdp->hd_address);\n  936: \t\t\treturn AE_ALREADY_EXISTS;\n  937: \t\t}\n  938: \t} else if (res->type == ACPI_RESOURCE_TYPE_FIXED_MEMORY32) {\n  939: \t\tstruct acpi_resource_fixed_memory32 *fixmem32;\n  940: \n  941: \t\tfixmem32 = &res->data.fixed_memory32;\n  942: \n  943: \t\thdp->hd_phys_address = fixmem32->address;\n  944: \t\thdp->hd_address = ioremap(fixmem32->address,\n  945: \t\t\t\t\t\tHPET_RANGE_SIZE);\n  946: \t\tif (!hdp->hd_address)\n  947: \t\t\treturn AE_ERROR;\n  948: "
+    },
+    {
+      "packet_id": "B015",
+      "rev": "121f9fd1c308",
+      "engine": "XV",
+      "check": "资源状态失配",
+      "file": "mm/internal.h",
+      "line": 385,
+      "func": "folio_pte_batch_flags",
+      "arch": "",
+      "sig": "dom|pte_mkyoung|*ptentp",
+      "resource": "页表项 `*ptentp`（交给 pte_mkyoung()）",
+      "prop": "调用 pte_mkyoung() 时该项是 present 项（修改接口，用在非 present 项上会把项改坏）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "plain/marker",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "sd/marker"
+          ]
+        },
+        {
+          "build": "x86_64",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "plain/marker",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "sd/marker",
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "arm64",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "sd/swap",
+            "ex/swap"
+          ]
+        },
+        {
+          "build": "arm",
+          "verdict": "实证",
+          "bad": [
+            "plain/marker",
+            "sd/marker",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "powerpc",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "plain/marker",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "sd/marker",
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        }
+      ],
+      "snippet": "  367: \t\t\tbreak;\n  368: \n  369: \t\tif (flags & FPB_MERGE_WRITE)\n  370: \t\t\tany_writable |= pte_write(pte);\n  371: \t\tif (flags & FPB_MERGE_YOUNG_DIRTY) {\n  372: \t\t\tany_young |= pte_young(pte);\n  373: \t\t\tany_dirty |= pte_dirty(pte);\n  374: \t\t}\n  375: \n  376: \t\tcur_nr = pte_batch_hint(ptep, pte);\n  377: \t\texpected_pte = pte_advance_pfn(expected_pte, cur_nr);\n  378: \t\tptep += cur_nr;\n  379: \t\tnr += cur_nr;\n  380: \t}\n  381: \n  382: \tif (any_writable)\n  383: \t\t*ptentp = pte_mkwrite(*ptentp, vma);\n  384: \tif (any_young)\n  385: \t\t*ptentp = pte_mkyoung(*ptentp);\n  386: \tif (any_dirty)\n  387: \t\t*ptentp = pte_mkdirty(*ptentp);\n  388: \n  389: \treturn min(nr, max_nr);\n  390: }\n  391: \n  392: unsigned int folio_pte_batch(struct folio *folio, pte_t *ptep, pte_t pte,\n  393: \t\tunsigned int max_nr);\n  394: \n  395: /**\n  396:  * pte_move_swp_offset - Move the swap entry offset field of a swap pte\n  397:  *\t forward or backward by delta\n  398:  * @pte: The initial pte state; must be a swap entry\n  399:  * @delta: The direction and the offset we are moving; forward if delta\n  400:  *\t is positive; backward if delta is negative\n  401:  *\n  402:  * Moves the swap offset, while maintaining all other fields, including\n  403:  * swap type, and any swp pte bits. The resulting pte is returned."
+    },
+    {
+      "packet_id": "B016",
+      "rev": "1a087033a6ba",
+      "engine": "EC",
+      "check": "资源状态失配",
+      "file": "arch/powerpc/include/asm/book3s/64/pgtable.h",
+      "line": 900,
+      "func": "pud_mkold",
+      "arch": "powerpc",
+      "sig": "EC|PT|pud_mkold|false→true|pud_present|组合 1|构建 ppc64le",
+      "resource": "经 pud_mkold() 处理后的页表项（构建 ppc64le）",
+      "prop": "观察 pud_present() 的结果与多数架构一致（多数为 false，本构建为 true）",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  882: static inline pte_t pud_pte(pud_t pud)\n  883: {\n  884: \treturn __pte_raw(pud_raw(pud));\n  885: }\n  886: \n  887: static inline pud_t pte_pud(pte_t pte)\n  888: {\n  889: \treturn __pud_raw(pte_raw(pte));\n  890: }\n  891: \n  892: static inline pte_t *pudp_ptep(pud_t *pud)\n  893: {\n  894: \treturn (pte_t *)pud;\n  895: }\n  896: \n  897: #define pud_pfn(pud)\t\tpte_pfn(pud_pte(pud))\n  898: #define pud_dirty(pud)\t\tpte_dirty(pud_pte(pud))\n  899: #define pud_young(pud)\t\tpte_young(pud_pte(pud))\n  900: #define pud_mkold(pud)\t\tpte_pud(pte_mkold(pud_pte(pud)))\n  901: #define pud_wrprotect(pud)\tpte_pud(pte_wrprotect(pud_pte(pud)))\n  902: #define pud_mkdirty(pud)\tpte_pud(pte_mkdirty(pud_pte(pud)))\n  903: #define pud_mkclean(pud)\tpte_pud(pte_mkclean(pud_pte(pud)))\n  904: #define pud_mkyoung(pud)\tpte_pud(pte_mkyoung(pud_pte(pud)))\n  905: #define pud_mkwrite(pud)\tpte_pud(pte_mkwrite_novma(pud_pte(pud)))\n  906: #define pud_write(pud)\t\tpte_write(pud_pte(pud))\n  907: \n  908: #ifdef CONFIG_HAVE_ARCH_SOFT_DIRTY\n  909: #define pud_soft_dirty(pmd)    pte_soft_dirty(pud_pte(pud))\n  910: #define pud_mksoft_dirty(pmd)  pte_pud(pte_mksoft_dirty(pud_pte(pud)))\n  911: #define pud_clear_soft_dirty(pmd) pte_pud(pte_clear_soft_dirty(pud_pte(pud)))\n  912: #endif /* CONFIG_HAVE_ARCH_SOFT_DIRTY */\n  913: \n  914: static inline int pud_bad(pud_t pud)\n  915: {\n  916: \tif (radix_enabled())\n  917: \t\treturn radix__pud_bad(pud);\n  918: \treturn hash__pud_bad(pud);"
+    },
+    {
+      "packet_id": "B017",
+      "rev": "121f9fd1c308",
+      "engine": "P1",
+      "check": "资源状态失配",
+      "file": "mm/hmm.c",
+      "line": 584,
+      "func": "hmm_vma_walk_hugetlb_entry",
+      "arch": "",
+      "sig": "pte_pfn|*pte",
+      "resource": "页表项 `*pte`（交给 pte_pfn()）",
+      "prop": "调用 pte_pfn() 时该项是 present 项（pte_pfn 只对 present 项有定义）",
+      "path_outcome": "未知",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl"
+          ]
+        },
+        {
+          "build": "arm64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "powerpc",
+          "verdict": "实证",
+          "bad": []
+        }
+      ],
+      "snippet": "  566: \tif (required_fault) {\n  567: \t\tint ret;\n  568: \n  569: \t\tspin_unlock(ptl);\n  570: \t\thugetlb_vma_unlock_read(vma);\n  571: \t\t/*\n  572: \t\t * Avoid deadlock: drop the vma lock before calling\n  573: \t\t * hmm_vma_fault(), which will itself potentially take and\n  574: \t\t * drop the vma lock. This is also correct from a\n  575: \t\t * protection point of view, because there is no further\n  576: \t\t * use here of either pte or ptl after dropping the vma\n  577: \t\t * lock.\n  578: \t\t */\n  579: \t\tret = hmm_vma_fault(addr, end, required_fault, walk);\n  580: \t\thugetlb_vma_lock_read(vma);\n  581: \t\treturn ret;\n  582: \t}\n  583: \n  584: \tpfn = pte_pfn(entry) + ((start & ~hmask) >> PAGE_SHIFT);\n  585: \tfor (; addr < end; addr += PAGE_SIZE, i++, pfn++) {\n  586: \t\trange->hmm_pfns[i] &= HMM_PFN_INOUT_FLAGS;\n  587: \t\trange->hmm_pfns[i] |= pfn | cpu_flags;\n  588: \t}\n  589: \n  590: \tspin_unlock(ptl);\n  591: \treturn 0;\n  592: }\n  593: #else\n  594: #define hmm_vma_walk_hugetlb_entry NULL\n  595: #endif /* CONFIG_HUGETLB_PAGE */\n  596: \n  597: static int hmm_vma_walk_test(unsigned long start, unsigned long end,\n  598: \t\t\t     struct mm_walk *walk)\n  599: {\n  600: \tstruct hmm_vma_walk *hmm_vma_walk = walk->private;\n  601: \tstruct hmm_range *range = hmm_vma_walk->range;\n  602: \tstruct vm_area_struct *vma = walk->vma;"
+    },
+    {
+      "packet_id": "B018",
+      "rev": "1a087033a6ba",
+      "engine": "XV",
+      "check": "资源状态失配",
+      "file": "mm/rmap.c",
+      "line": 985,
+      "func": "folio_referenced_one",
+      "arch": "",
+      "sig": "lift|clear_flush_young_ptes_notify@2|pte_mkold|*pvmw.pte",
+      "resource": "页表项 `*pvmw.pte`（经辅助函数 clear_flush_young_ptes_notify() 第 3 个参数传入，clear_flush_young_ptes_notify 内部对它调用 pte_mkold()）",
+      "prop": "调用 pte_mkold() 时该项是 present 项（修改接口，用在非 present 项上会把项改坏）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "arm64",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "plain/marker",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "sd/marker",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "arm",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w"
+          ]
+        },
+        {
+          "build": "powerpc",
+          "verdict": "不适用",
+          "bad": null
+        }
+      ],
+      "snippet": "  967: \n  968: \t\tif (pvmw.pte && folio_test_large(folio)) {\n  969: \t\t\tconst unsigned long end_addr = pmd_addr_end(address, vma->vm_end);\n  970: \t\t\tconst unsigned int max_nr = (end_addr - address) >> PAGE_SHIFT;\n  971: \t\t\tpte_t pteval = ptep_get(pvmw.pte);\n  972: \n  973: \t\t\tnr = folio_pte_batch(folio, pvmw.pte, pteval, max_nr);\n  974: \t\t}\n  975: \n  976: \t\t/*\n  977: \t\t * When LRU is switching, we don’t know where the surrounding folios\n  978: \t\t * are. —they could be on active/inactive lists or on MGLRU. So the\n  979: \t\t * simplest approach is to disable this look-around optimization.\n  980: \t\t */\n  981: \t\tif (lru_gen_enabled() && !lru_gen_switching() && pvmw.pte) {\n  982: \t\t\tif (lru_gen_look_around(&pvmw, nr))\n  983: \t\t\t\treferenced++;\n  984: \t\t} else if (pvmw.pte) {\n  985: \t\t\tif (clear_flush_young_ptes_notify(vma, address, pvmw.pte, nr))\n  986: \t\t\t\treferenced++;\n  987: \t\t} else if (IS_ENABLED(CONFIG_TRANSPARENT_HUGEPAGE)) {\n  988: \t\t\tif (pmdp_clear_flush_young_notify(vma, address,\n  989: \t\t\t\t\t\tpvmw.pmd))\n  990: \t\t\t\treferenced++;\n  991: \t\t} else {\n  992: \t\t\t/* unexpected pmd-mapped folio? */\n  993: \t\t\tWARN_ON_ONCE(1);\n  994: \t\t}\n  995: \n  996: \t\tptes += nr;\n  997: \t\tpra->mapcount -= nr;\n  998: \t\t/*\n  999: \t\t * If we are sure that we batched the entire folio,\n 1000: \t\t * we can just optimize and stop right here.\n 1001: \t\t */\n 1002: \t\tif (ptes == pvmw.nr_pages) {\n 1003: \t\t\tpage_vma_mapped_walk_done(&pvmw);"
+    },
+    {
+      "packet_id": "B019",
+      "rev": "121f9fd1c308",
+      "engine": "P1",
+      "check": "资源状态失配",
+      "file": "mm/damon/vaddr.c",
+      "line": 554,
+      "func": "damos_va_filter_young_match",
+      "arch": "",
+      "sig": "pte_young|*ptep",
+      "resource": "页表项 `*ptep`（交给 pte_young()）",
+      "prop": "调用 pte_young() 时该项是 present 项（pte_young 只对 present 项有定义）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "实证",
+          "bad": [
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "x86_64",
+          "verdict": "实证",
+          "bad": []
+        },
+        {
+          "build": "arm64",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "plain/marker",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "sd/marker",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "arm",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w"
+          ]
+        },
+        {
+          "build": "powerpc",
+          "verdict": "实证",
+          "bad": []
+        }
+      ],
+      "snippet": "  536: \t\t\t\t\t&ctx->attrs);\n  537: \t\t\tmax_nr_accesses = max(r->nr_accesses, max_nr_accesses);\n  538: \t\t\tsame_target = true;\n  539: \t\t}\n  540: \t\tif (mm)\n  541: \t\t\tmmput(mm);\n  542: \t}\n  543: \n  544: \treturn max_nr_accesses;\n  545: }\n  546: \n  547: static bool damos_va_filter_young_match(struct damos_filter *filter,\n  548: \t\tstruct folio *folio, struct vm_area_struct *vma,\n  549: \t\tunsigned long addr, pte_t *ptep, pmd_t *pmdp)\n  550: {\n  551: \tbool young = false;\n  552: \n  553: \tif (ptep)\n  554: \t\tyoung = pte_young(ptep_get(ptep));\n  555: \telse if (pmdp)\n  556: \t\tyoung = pmd_young(pmdp_get(pmdp));\n  557: \n  558: \tyoung = young || !folio_test_idle(folio) ||\n  559: \t\tmmu_notifier_test_young(vma->vm_mm, addr);\n  560: \n  561: \tif (young && ptep)\n  562: \t\tdamon_ptep_mkold(ptep, vma, addr);\n  563: \telse if (young && pmdp)\n  564: \t\tdamon_pmdp_mkold(pmdp, vma, addr);\n  565: \n  566: \treturn young == filter->matching;\n  567: }\n  568: \n  569: static bool damos_va_filter_out(struct damos *scheme, struct folio *folio,\n  570: \t\tstruct vm_area_struct *vma, unsigned long addr,\n  571: \t\tpte_t *ptep, pmd_t *pmdp)\n  572: {"
+    },
+    {
+      "packet_id": "B020",
+      "rev": "07b4377bdbe7",
+      "engine": "XV",
+      "check": "资源状态失配",
+      "file": "mm/vmscan.c",
+      "line": 4204,
+      "func": "lru_gen_look_around",
+      "arch": "",
+      "sig": "lift|test_and_clear_young_ptes_notify@2|pte_mkold|*pte",
+      "resource": "页表项 `*pte`（经辅助函数 test_and_clear_young_ptes_notify() 第 3 个参数传入，test_and_clear_young_ptes_notify 内部对它调用 pte_mkold()）",
+      "prop": "调用 pte_mkold() 时该项是 present 项（修改接口，用在非 present 项上会把项改坏）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "arm64",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "plain/marker",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "sd/marker",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "arm",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w"
+          ]
+        },
+        {
+          "build": "powerpc",
+          "verdict": "不适用",
+          "bad": null
+        }
+      ],
+      "snippet": " 4186: \tunsigned long end;\n 4187: \tstruct lru_gen_mm_walk *walk;\n 4188: \tstruct folio *last = NULL;\n 4189: \tint young = 1;\n 4190: \tpte_t *pte = pvmw->pte;\n 4191: \tunsigned long addr = pvmw->address;\n 4192: \tstruct vm_area_struct *vma = pvmw->vma;\n 4193: \tstruct folio *folio = pfn_folio(pvmw->pfn);\n 4194: \tstruct mem_cgroup *memcg;\n 4195: \tstruct pglist_data *pgdat = folio_pgdat(folio);\n 4196: \tstruct lruvec *lruvec;\n 4197: \tstruct lru_gen_mm_state *mm_state;\n 4198: \tunsigned long max_seq;\n 4199: \tint gen;\n 4200: \n 4201: \tlockdep_assert_held(pvmw->ptl);\n 4202: \tVM_WARN_ON_ONCE_FOLIO(folio_test_lru(folio), folio);\n 4203: \n 4204: \tif (!test_and_clear_young_ptes_notify(vma, addr, pte, nr))\n 4205: \t\treturn false;\n 4206: \n 4207: \tif (spin_is_contended(pvmw->ptl))\n 4208: \t\treturn true;\n 4209: \n 4210: \t/* exclude special VMAs containing anon pages from COW */\n 4211: \tif (vma->vm_flags & VM_SPECIAL)\n 4212: \t\treturn true;\n 4213: \n 4214: \t/* avoid taking the LRU lock under the PTL when possible */\n 4215: \twalk = current->reclaim_state ? current->reclaim_state->mm_walk : NULL;\n 4216: \n 4217: \tstart = max(addr & PMD_MASK, vma->vm_start);\n 4218: \tend = min(addr | ~PMD_MASK, vma->vm_end - 1) + 1;\n 4219: \n 4220: \tif (end - start == PAGE_SIZE)\n 4221: \t\treturn true;\n 4222: "
+    },
+    {
+      "packet_id": "B021",
+      "rev": "07b4377bdbe7",
+      "engine": "WS",
+      "check": "类型或位宽失配",
+      "file": "include/acpi/acpi_io.h",
+      "line": 13,
+      "func": "acpi_os_ioremap",
+      "arch": "i386",
+      "sig": "WS|T-down|ioremap_cache#0|acpi_physical_address->resource_size_t",
+      "resource": "作为第 0 个实参传给 `ioremap_cache()` 的值 `phys`（acpi_physical_address → resource_size_t）",
+      "prop": "在这些 32 位构建上，这个值跨过边界时放得下目标类型，高位不被截掉",
+      "path_outcome": null,
+      "per_build_summary": [],
+      "snippet": "    1: /* SPDX-License-Identifier: GPL-2.0 */\n    2: #ifndef _ACPI_IO_H_\n    3: #define _ACPI_IO_H_\n    4: \n    5: #include <linux/io.h>\n    6: \n    7: #include <asm/acpi.h>\n    8: \n    9: #ifndef acpi_os_ioremap\n   10: static inline void __iomem *acpi_os_ioremap(acpi_physical_address phys,\n   11: \t\t\t\t\t    acpi_size size)\n   12: {\n   13:        return ioremap_cache(phys, size);\n   14: }\n   15: #endif\n   16: \n   17: extern bool acpi_permanent_mmap;\n   18: \n   19: void __iomem __ref\n   20: *acpi_os_map_iomem(acpi_physical_address phys, acpi_size size);\n   21: void __ref acpi_os_unmap_iomem(void __iomem *virt, acpi_size size);\n   22: void __iomem *acpi_os_get_iomem(acpi_physical_address phys, unsigned int size);\n   23: \n   24: void __iomem *acpi_os_map_generic_address(struct acpi_generic_address *addr);\n   25: void acpi_os_unmap_generic_address(struct acpi_generic_address *addr);\n   26: \n   27: #endif"
+    },
+    {
+      "packet_id": "B022",
+      "rev": "07b4377bdbe7",
+      "engine": "EC",
+      "check": "资源状态失配",
+      "file": "arch/mips/include/asm/pgtable.h",
+      "line": 333,
+      "func": "pte_mkdirty",
+      "arch": "mips",
+      "sig": "EC|PT|pte_mkdirty|改变→保持|pte_dirty|组合 3|构建 mips32,mips32xpa,mips64",
+      "resource": "调用 pte_mkdirty() 前后的页表项（构建 mips32,mips32xpa,mips64）",
+      "prop": "pte_mkdirty() 对 pte_dirty() 的影响与多数架构一致（多数：改变，本构建：保持）",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  315: \tpte.pte_low  &= ~_PAGE_ACCESSED;\n  316: \tif (!IS_ENABLED(CONFIG_XPA))\n  317: \t\tpte.pte_low &= ~_PAGE_SILENT_READ;\n  318: \tpte.pte_high &= ~_PAGE_SILENT_READ;\n  319: \treturn pte;\n  320: }\n  321: \n  322: static inline pte_t pte_mkwrite_novma(pte_t pte)\n  323: {\n  324: \tpte.pte_low |= _PAGE_WRITE;\n  325: \tif (pte.pte_low & _PAGE_MODIFIED) {\n  326: \t\tif (!IS_ENABLED(CONFIG_XPA))\n  327: \t\t\tpte.pte_low |= _PAGE_SILENT_WRITE;\n  328: \t\tpte.pte_high |= _PAGE_SILENT_WRITE;\n  329: \t}\n  330: \treturn pte;\n  331: }\n  332: \n  333: static inline pte_t pte_mkdirty(pte_t pte)\n  334: {\n  335: \tpte.pte_low |= _PAGE_MODIFIED;\n  336: \tif (pte.pte_low & _PAGE_WRITE) {\n  337: \t\tif (!IS_ENABLED(CONFIG_XPA))\n  338: \t\t\tpte.pte_low |= _PAGE_SILENT_WRITE;\n  339: \t\tpte.pte_high |= _PAGE_SILENT_WRITE;\n  340: \t}\n  341: \treturn pte;\n  342: }\n  343: \n  344: static inline pte_t pte_mkyoung(pte_t pte)\n  345: {\n  346: \tpte.pte_low |= _PAGE_ACCESSED;\n  347: \tif (!(pte.pte_low & _PAGE_NO_READ)) {\n  348: \t\tif (!IS_ENABLED(CONFIG_XPA))\n  349: \t\t\tpte.pte_low |= _PAGE_SILENT_READ;\n  350: \t\tpte.pte_high |= _PAGE_SILENT_READ;\n  351: \t}"
+    },
+    {
+      "packet_id": "B023",
+      "rev": "07b4377bdbe7",
+      "engine": "WS",
+      "check": "类型或位宽失配",
+      "file": "drivers/pci/iomap.c",
+      "line": 102,
+      "func": "pci_iomap_wc_range",
+      "arch": "arm",
+      "sig": "WS|T-down|ioremap_wc#1|resource_size_t->size_t",
+      "resource": "作为第 1 个实参传给 `ioremap_wc()` 的值 `len`（resource_size_t → size_t）",
+      "prop": "在这些 32 位构建上，这个值跨过边界时放得下目标类型，高位不被截掉",
+      "path_outcome": null,
+      "per_build_summary": [],
+      "snippet": "   84: \tif (!pci_bar_index_is_valid(bar))\n   85: \t\treturn NULL;\n   86: \n   87: \tstart = pci_resource_start(dev, bar);\n   88: \tlen = pci_resource_len(dev, bar);\n   89: \tflags = pci_resource_flags(dev, bar);\n   90: \n   91: \tif (len <= offset || !start)\n   92: \t\treturn NULL;\n   93: \tif (flags & IORESOURCE_IO)\n   94: \t\treturn NULL;\n   95: \n   96: \tlen -= offset;\n   97: \tstart += offset;\n   98: \tif (maxlen && len > maxlen)\n   99: \t\tlen = maxlen;\n  100: \n  101: \tif (flags & IORESOURCE_MEM)\n  102: \t\treturn ioremap_wc(start, len);\n  103: \n  104: \t/* What? */\n  105: \treturn NULL;\n  106: }\n  107: EXPORT_SYMBOL_GPL(pci_iomap_wc_range);\n  108: \n  109: /**\n  110:  * pci_iomap - create a virtual mapping cookie for a PCI BAR\n  111:  * @dev: PCI device that owns the BAR\n  112:  * @bar: BAR number\n  113:  * @maxlen: length of the memory to map\n  114:  *\n  115:  * Using this function you will get a __iomem address to your device BAR.\n  116:  * You can access it using ioread*() and iowrite*(). These functions hide\n  117:  * the details if this is a MMIO or PIO address space and will just do what\n  118:  * you expect from them in the correct way.\n  119:  *\n  120:  * @maxlen specifies the maximum length to map. If you want to get access to"
+    },
+    {
+      "packet_id": "B024",
+      "rev": "07b4377bdbe7",
+      "engine": "EC",
+      "check": "资源状态失配",
+      "file": "arch/riscv/include/asm/pgtable.h",
+      "line": 773,
+      "func": "pmd_mkinvalid",
+      "arch": "riscv",
+      "sig": "EC|PT|pmd_mkinvalid|true→false|pmd_leaf|组合 12|构建 riscv64",
+      "resource": "经 pmd_mkinvalid() 处理后的页表项（构建 riscv64）",
+      "prop": "观察 pmd_leaf() 的结果与多数架构一致（多数为 true，本构建为 false）",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  755: /*\n  756:  * THP functions\n  757:  */\n  758: static inline pmd_t pte_pmd(pte_t pte)\n  759: {\n  760: \treturn __pmd(pte_val(pte));\n  761: }\n  762: \n  763: static inline pud_t pte_pud(pte_t pte)\n  764: {\n  765: \treturn __pud(pte_val(pte));\n  766: }\n  767: \n  768: static inline pmd_t pmd_mkhuge(pmd_t pmd)\n  769: {\n  770: \treturn pmd;\n  771: }\n  772: \n  773: static inline pmd_t pmd_mkinvalid(pmd_t pmd)\n  774: {\n  775: \treturn __pmd(pmd_val(pmd) & ~(_PAGE_PRESENT|_PAGE_PROT_NONE));\n  776: }\n  777: \n  778: #define __pmd_to_phys(pmd)  (__page_val_to_pfn(pmd_val(pmd)) << PAGE_SHIFT)\n  779: \n  780: static inline unsigned long pmd_pfn(pmd_t pmd)\n  781: {\n  782: \treturn ((__pmd_to_phys(pmd) & PMD_MASK) >> PAGE_SHIFT);\n  783: }\n  784: \n  785: #define __pud_to_phys(pud)  (__page_val_to_pfn(pud_val(pud)) << PAGE_SHIFT)\n  786: \n  787: #define pud_pfn pud_pfn\n  788: static inline unsigned long pud_pfn(pud_t pud)\n  789: {\n  790: \treturn ((__pud_to_phys(pud) & PUD_MASK) >> PAGE_SHIFT);\n  791: }"
+    },
+    {
+      "packet_id": "B025",
+      "rev": "07b4377bdbe7",
+      "engine": "TLB",
+      "check": "资源状态失配",
+      "file": "mm/highmem.c",
+      "line": 707,
+      "func": "__kmap_local_sched_in",
+      "arch": "",
+      "sig": "T2|set_pte_at(&init_mm)",
+      "resource": "内核页表的改动：set_pte_at(&init_mm)（建立、改动或释放内核映射）",
+      "prop": "改动后本函数或调用链（向上至多 8 层）调用了 TLB/缓存刷新钩子，使改动在需要刷新的架构上生效",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  689: \t/* Restore kmaps */\n  690: \tfor (i = 0; i < tsk->kmap_ctrl.idx; i++) {\n  691: \t\tpte_t pteval = tsk->kmap_ctrl.pteval[i];\n  692: \t\tunsigned long addr;\n  693: \t\tint idx;\n  694: \n  695: \t\t/* With debug all even slots are unmapped and act as guard */\n  696: \t\tif (IS_ENABLED(CONFIG_DEBUG_KMAP_LOCAL) && !(i & 0x01)) {\n  697: \t\t\tWARN_ON_ONCE(pte_val(pteval) != 0);\n  698: \t\t\tcontinue;\n  699: \t\t}\n  700: \t\tif (WARN_ON_ONCE(pte_none(pteval)))\n  701: \t\t\tcontinue;\n  702: \n  703: \t\t/* See comment in __kmap_local_sched_out() */\n  704: \t\tidx = arch_kmap_local_map_idx(i, pte_pfn(pteval));\n  705: \t\taddr = __fix_to_virt(FIX_KMAP_BEGIN + idx);\n  706: \t\tkmap_pte = kmap_get_pte(addr, idx);\n  707: \t\tset_pte_at(&init_mm, addr, kmap_pte, pteval);\n  708: \t\tarch_kmap_local_post_map(addr, pteval);\n  709: \t}\n  710: }\n  711: \n  712: void kmap_local_fork(struct task_struct *tsk)\n  713: {\n  714: \tif (WARN_ON_ONCE(tsk->kmap_ctrl.idx))\n  715: \t\tmemset(&tsk->kmap_ctrl, 0, sizeof(tsk->kmap_ctrl));\n  716: }\n  717: \n  718: #endif\n  719: \n  720: #if defined(HASHED_PAGE_VIRTUAL)\n  721: \n  722: #define PA_HASH_ORDER\t7\n  723: \n  724: /*\n  725:  * Describes one page->virtual association"
+    },
+    {
+      "packet_id": "B026",
+      "rev": "07b4377bdbe7",
+      "engine": "EC",
+      "check": "资源状态失配",
+      "file": "arch/powerpc/include/asm/book3s/64/pgtable.h",
+      "line": 903,
+      "func": "pud_mkclean",
+      "arch": "powerpc",
+      "sig": "EC|PT|pud_mkclean|false→true|pud_present|组合 1|构建 ppc64le",
+      "resource": "经 pud_mkclean() 处理后的页表项（构建 ppc64le）",
+      "prop": "观察 pud_present() 的结果与多数架构一致（多数为 false，本构建为 true）",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  885: }\n  886: \n  887: static inline pud_t pte_pud(pte_t pte)\n  888: {\n  889: \treturn __pud_raw(pte_raw(pte));\n  890: }\n  891: \n  892: static inline pte_t *pudp_ptep(pud_t *pud)\n  893: {\n  894: \treturn (pte_t *)pud;\n  895: }\n  896: \n  897: #define pud_pfn(pud)\t\tpte_pfn(pud_pte(pud))\n  898: #define pud_dirty(pud)\t\tpte_dirty(pud_pte(pud))\n  899: #define pud_young(pud)\t\tpte_young(pud_pte(pud))\n  900: #define pud_mkold(pud)\t\tpte_pud(pte_mkold(pud_pte(pud)))\n  901: #define pud_wrprotect(pud)\tpte_pud(pte_wrprotect(pud_pte(pud)))\n  902: #define pud_mkdirty(pud)\tpte_pud(pte_mkdirty(pud_pte(pud)))\n  903: #define pud_mkclean(pud)\tpte_pud(pte_mkclean(pud_pte(pud)))\n  904: #define pud_mkyoung(pud)\tpte_pud(pte_mkyoung(pud_pte(pud)))\n  905: #define pud_mkwrite(pud)\tpte_pud(pte_mkwrite_novma(pud_pte(pud)))\n  906: #define pud_write(pud)\t\tpte_write(pud_pte(pud))\n  907: \n  908: #ifdef CONFIG_HAVE_ARCH_SOFT_DIRTY\n  909: #define pud_soft_dirty(pmd)    pte_soft_dirty(pud_pte(pud))\n  910: #define pud_mksoft_dirty(pmd)  pte_pud(pte_mksoft_dirty(pud_pte(pud)))\n  911: #define pud_clear_soft_dirty(pmd) pte_pud(pte_clear_soft_dirty(pud_pte(pud)))\n  912: #endif /* CONFIG_HAVE_ARCH_SOFT_DIRTY */\n  913: \n  914: static inline int pud_bad(pud_t pud)\n  915: {\n  916: \tif (radix_enabled())\n  917: \t\treturn radix__pud_bad(pud);\n  918: \treturn hash__pud_bad(pud);\n  919: }\n  920: \n  921: #define pud_access_permitted pud_access_permitted"
+    },
+    {
+      "packet_id": "B027",
+      "rev": "121f9fd1c308",
+      "engine": "WS",
+      "check": "类型或位宽失配",
+      "file": "drivers/pci/pci.c",
+      "line": 233,
+      "func": "__pci_ioremap_resource",
+      "arch": "arm",
+      "sig": "WS|T-down|ioremap_wc#1|resource_size_t->size_t",
+      "resource": "作为第 1 个实参传给 `ioremap_wc()` 的值 `size`（resource_size_t → size_t）",
+      "prop": "在这些 32 位构建上，这个值跨过边界时放得下目标类型，高位不被截掉",
+      "path_outcome": null,
+      "per_build_summary": [],
+      "snippet": "  215: \n  216: #ifdef CONFIG_HAS_IOMEM\n  217: static void __iomem *__pci_ioremap_resource(struct pci_dev *pdev, int bar,\n  218: \t\t\t\t\t    bool write_combine)\n  219: {\n  220: \tstruct resource *res = &pdev->resource[bar];\n  221: \tresource_size_t start = res->start;\n  222: \tresource_size_t size = resource_size(res);\n  223: \n  224: \t/*\n  225: \t * Make sure the BAR is actually a memory resource, not an IO resource\n  226: \t */\n  227: \tif (res->flags & IORESOURCE_UNSET || !(res->flags & IORESOURCE_MEM)) {\n  228: \t\tpci_err(pdev, \"can't ioremap BAR %d: %pR\\n\", bar, res);\n  229: \t\treturn NULL;\n  230: \t}\n  231: \n  232: \tif (write_combine)\n  233: \t\treturn ioremap_wc(start, size);\n  234: \n  235: \treturn ioremap(start, size);\n  236: }\n  237: \n  238: void __iomem *pci_ioremap_bar(struct pci_dev *pdev, int bar)\n  239: {\n  240: \treturn __pci_ioremap_resource(pdev, bar, false);\n  241: }\n  242: EXPORT_SYMBOL_GPL(pci_ioremap_bar);\n  243: \n  244: void __iomem *pci_ioremap_wc_bar(struct pci_dev *pdev, int bar)\n  245: {\n  246: \treturn __pci_ioremap_resource(pdev, bar, true);\n  247: }\n  248: EXPORT_SYMBOL_GPL(pci_ioremap_wc_bar);\n  249: #endif\n  250: \n  251: /**"
+    },
+    {
+      "packet_id": "B028",
+      "rev": "07b4377bdbe7",
+      "engine": "XV",
+      "check": "资源状态失配",
+      "file": "mm/huge_memory.c",
+      "line": 1796,
+      "func": "touch_pmd",
+      "arch": "",
+      "sig": "dom|pmd_mkyoung|*pmd",
+      "resource": "页表项 `*pmd`（交给 pmd_mkyoung()）",
+      "prop": "调用 pmd_mkyoung() 时该项是 present 项（修改接口，用在非 present 项上会把项改坏）",
+      "path_outcome": "未知",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "powerpc",
+          "verdict": "未知",
+          "bad": null
+        }
+      ],
+      "snippet": " 1778: }\n 1779: EXPORT_SYMBOL_GPL(vmf_insert_folio_pud);\n 1780: #endif /* CONFIG_HAVE_ARCH_TRANSPARENT_HUGEPAGE_PUD */\n 1781: \n 1782: /**\n 1783:  * touch_pmd - Mark page table pmd entry as accessed and dirty (for write)\n 1784:  * @vma: The VMA covering @addr\n 1785:  * @addr: The virtual address\n 1786:  * @pmd: pmd pointer into the page table mapping @addr\n 1787:  * @write: Whether it's a write access\n 1788:  *\n 1789:  * Return: whether the pmd entry is changed\n 1790:  */\n 1791: bool touch_pmd(struct vm_area_struct *vma, unsigned long addr,\n 1792: \t       pmd_t *pmd, bool write)\n 1793: {\n 1794: \tpmd_t entry;\n 1795: \n 1796: \tentry = pmd_mkyoung(*pmd);\n 1797: \tif (write)\n 1798: \t\tentry = pmd_mkdirty(entry);\n 1799: \tif (pmdp_set_access_flags(vma, addr & HPAGE_PMD_MASK,\n 1800: \t\t\t\t  pmd, entry, write)) {\n 1801: \t\tupdate_mmu_cache_pmd(vma, addr, pmd);\n 1802: \t\treturn true;\n 1803: \t}\n 1804: \n 1805: \treturn false;\n 1806: }\n 1807: \n 1808: static void copy_huge_non_present_pmd(\n 1809: \t\tstruct mm_struct *dst_mm, struct mm_struct *src_mm,\n 1810: \t\tpmd_t *dst_pmd, pmd_t *src_pmd, unsigned long addr,\n 1811: \t\tstruct vm_area_struct *dst_vma, struct vm_area_struct *src_vma,\n 1812: \t\tpmd_t pmd, pgtable_t pgtable)\n 1813: {\n 1814: \tsoftleaf_t entry = softleaf_from_pmd(pmd);"
+    },
+    {
+      "packet_id": "B029",
+      "rev": "07b4377bdbe7",
+      "engine": "XV",
+      "check": "资源状态失配",
+      "file": "mm/huge_memory.c",
+      "line": 1824,
+      "func": "copy_huge_non_present_pmd",
+      "arch": "",
+      "sig": "dom|pmd_swp_mksoft_dirty|pmd",
+      "resource": "页表项 `pmd`（交给 pmd_swp_mksoft_dirty()）",
+      "prop": "调用 pmd_swp_mksoft_dirty() 时该项是非 present 且非空的交换格式项（pmd_swp_mksoft_dirty 只对交换格式项有定义）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "实证",
+          "bad": []
+        },
+        {
+          "build": "x86_64",
+          "verdict": "实证",
+          "bad": []
+        },
+        {
+          "build": "arm64",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "powerpc",
+          "verdict": "实证",
+          "bad": [
+            "plain/none"
+          ]
+        }
+      ],
+      "snippet": " 1806: }\n 1807: \n 1808: static void copy_huge_non_present_pmd(\n 1809: \t\tstruct mm_struct *dst_mm, struct mm_struct *src_mm,\n 1810: \t\tpmd_t *dst_pmd, pmd_t *src_pmd, unsigned long addr,\n 1811: \t\tstruct vm_area_struct *dst_vma, struct vm_area_struct *src_vma,\n 1812: \t\tpmd_t pmd, pgtable_t pgtable)\n 1813: {\n 1814: \tsoftleaf_t entry = softleaf_from_pmd(pmd);\n 1815: \tstruct folio *src_folio;\n 1816: \n 1817: \tVM_WARN_ON_ONCE(!pmd_is_valid_softleaf(pmd));\n 1818: \n 1819: \tif (softleaf_is_migration_write(entry) ||\n 1820: \t    softleaf_is_migration_read_exclusive(entry)) {\n 1821: \t\tentry = make_readable_migration_entry(swp_offset(entry));\n 1822: \t\tpmd = swp_entry_to_pmd(entry);\n 1823: \t\tif (pmd_swp_soft_dirty(*src_pmd))\n 1824: \t\t\tpmd = pmd_swp_mksoft_dirty(pmd);\n 1825: \t\tif (pmd_swp_uffd_wp(*src_pmd))\n 1826: \t\t\tpmd = pmd_swp_mkuffd_wp(pmd);\n 1827: \t\tset_pmd_at(src_mm, addr, src_pmd, pmd);\n 1828: \t} else if (softleaf_is_device_private(entry)) {\n 1829: \t\t/*\n 1830: \t\t * For device private entries, since there are no\n 1831: \t\t * read exclusive entries, writable = !readable\n 1832: \t\t */\n 1833: \t\tif (softleaf_is_device_private_write(entry)) {\n 1834: \t\t\tentry = make_readable_device_private_entry(swp_offset(entry));\n 1835: \t\t\tpmd = swp_entry_to_pmd(entry);\n 1836: \n 1837: \t\t\tif (pmd_swp_soft_dirty(*src_pmd))\n 1838: \t\t\t\tpmd = pmd_swp_mksoft_dirty(pmd);\n 1839: \t\t\tif (pmd_swp_uffd_wp(*src_pmd))\n 1840: \t\t\t\tpmd = pmd_swp_mkuffd_wp(pmd);\n 1841: \t\t\tset_pmd_at(src_mm, addr, src_pmd, pmd);\n 1842: \t\t}"
+    },
+    {
+      "packet_id": "B030",
+      "rev": "1a087033a6ba",
+      "engine": "WT",
+      "check": "类型或位宽失配",
+      "file": "include/linux/of.h",
+      "line": 248,
+      "func": "of_read_ulong",
+      "arch": "",
+      "sig": "A|return:return|of_read_number(cell,size)",
+      "resource": "返回值 `of_read_number(cell,size)`",
+      "prop": "在 32 位架构上，这个值放得下目标类型，高位不被截掉",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  230: \n  231: /*\n  232:  * OF address retrieval & translation\n  233:  */\n  234: \n  235: /* Helper to read a big number; size is in cells (not bytes) */\n  236: static inline u64 of_read_number(const __be32 *cell, int size)\n  237: {\n  238: \tu64 r = 0;\n  239: \tfor (; size--; cell++)\n  240: \t\tr = (r << 32) | be32_to_cpu(*cell);\n  241: \treturn r;\n  242: }\n  243: \n  244: /* Like of_read_number, but we want an unsigned long result */\n  245: static inline unsigned long of_read_ulong(const __be32 *cell, int size)\n  246: {\n  247: \t/* toss away upper bits if unsigned long is smaller than u64 */\n  248: \treturn of_read_number(cell, size);\n  249: }\n  250: \n  251: #if defined(CONFIG_SPARC)\n  252: #include <asm/prom.h>\n  253: #endif\n  254: \n  255: #define OF_IS_DYNAMIC(x) test_bit(OF_DYNAMIC, &x->_flags)\n  256: #define OF_MARK_DYNAMIC(x) set_bit(OF_DYNAMIC, &x->_flags)\n  257: \n  258: extern bool of_node_name_eq(const struct device_node *np, const char *name);\n  259: extern bool of_node_name_prefix(const struct device_node *np, const char *prefix);\n  260: \n  261: static inline const char *of_node_full_name(const struct device_node *np)\n  262: {\n  263: \treturn np ? np->full_name : \"<no-node>\";\n  264: }\n  265: \n  266: #define for_each_of_allnodes_from(from, dn) \\"
+    },
+    {
+      "packet_id": "B031",
+      "rev": "07b4377bdbe7",
+      "engine": "ORD",
+      "check": "资源状态失配",
+      "file": "mm/swapfile.c",
+      "line": 1974,
+      "func": "swap_entry_swapped",
+      "arch": "",
+      "sig": "SWAPFILE_CLUSTER",
+      "resource": "由页大小派生的阶数/大小 SWAPFILE_CLUSTER",
+      "prop": "在每种“架构 × 页大小”下都不超过页缓存上限 MAX_PAGECACHE_ORDER",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": " 1956: \telse\n 1957: \t\tpartial_free_cluster(si, ci);\n 1958: }\n 1959: \n 1960: int __swap_count(swp_entry_t entry)\n 1961: {\n 1962: \tstruct swap_cluster_info *ci = __swap_entry_to_cluster(entry);\n 1963: \tunsigned int ci_off = swp_cluster_offset(entry);\n 1964: \n 1965: \treturn swp_tb_get_count(__swap_table_get(ci, ci_off));\n 1966: }\n 1967: \n 1968: /**\n 1969:  * swap_entry_swapped - Check if the swap entry is swapped.\n 1970:  * @si: the swap device.\n 1971:  * @entry: the swap entry.\n 1972:  */\n 1973: bool swap_entry_swapped(struct swap_info_struct *si, swp_entry_t entry)\n 1974: {\n 1975: \tpgoff_t offset = swp_offset(entry);\n 1976: \tstruct swap_cluster_info *ci;\n 1977: \tunsigned long swp_tb;\n 1978: \n 1979: \tci = swap_cluster_lock(si, offset);\n 1980: \tswp_tb = swap_table_get(ci, offset % SWAPFILE_CLUSTER);\n 1981: \tswap_cluster_unlock(ci);\n 1982: \n 1983: \treturn swp_tb_get_count(swp_tb) > 0;\n 1984: }\n 1985: \n 1986: /*\n 1987:  * How many references to @entry are currently swapped out?\n 1988:  * This returns exact answer.\n 1989:  */\n 1990: int swp_swapcount(swp_entry_t entry)\n 1991: {\n 1992: \tstruct swap_info_struct *si;"
+    },
+    {
+      "packet_id": "B032",
+      "rev": "1a087033a6ba",
+      "engine": "P1",
+      "check": "资源状态失配",
+      "file": "mm/internal.h",
+      "line": 1748,
+      "func": "pmd_needs_soft_dirty_wp",
+      "arch": "",
+      "sig": "pmd_soft_dirty|pmd",
+      "resource": "页表项 `pmd`（交给 pmd_soft_dirty()）",
+      "prop": "调用 pmd_soft_dirty() 时该项是 present 项（pmd_soft_dirty 只对 present 项有定义）",
+      "path_outcome": "未知",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm64",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "powerpc",
+          "verdict": "未知",
+          "bad": null
+        }
+      ],
+      "snippet": " 1730: \t/*\n 1731: \t * NOTE: we must check this before VM_SOFTDIRTY on soft-dirty\n 1732: \t * enablements, because when without soft-dirty being compiled in,\n 1733: \t * VM_SOFTDIRTY is defined as 0x0, then !(vm_flags & VM_SOFTDIRTY)\n 1734: \t * will be constantly true.\n 1735: \t */\n 1736: \tif (!pgtable_supports_soft_dirty())\n 1737: \t\treturn false;\n 1738: \n 1739: \t/*\n 1740: \t * Soft-dirty is kind of special: its tracking is enabled when the\n 1741: \t * vma flags not set.\n 1742: \t */\n 1743: \treturn !(vma->vm_flags & VM_SOFTDIRTY);\n 1744: }\n 1745: \n 1746: static inline bool pmd_needs_soft_dirty_wp(struct vm_area_struct *vma, pmd_t pmd)\n 1747: {\n 1748: \treturn vma_soft_dirty_enabled(vma) && !pmd_soft_dirty(pmd);\n 1749: }\n 1750: \n 1751: static inline bool pte_needs_soft_dirty_wp(struct vm_area_struct *vma, pte_t pte)\n 1752: {\n 1753: \treturn vma_soft_dirty_enabled(vma) && !pte_soft_dirty(pte);\n 1754: }\n 1755: \n 1756: void __meminit __init_single_page(struct page *page, unsigned long pfn,\n 1757: \t\t\t\tunsigned long zone, int nid);\n 1758: void __meminit __init_page_from_nid(unsigned long pfn, int nid);\n 1759: \n 1760: /* shrinker related functions */\n 1761: unsigned long shrink_slab(gfp_t gfp_mask, int nid, struct mem_cgroup *memcg,\n 1762: \t\t\t  int priority);\n 1763: \n 1764: int shmem_add_to_page_cache(struct folio *folio,\n 1765: \t\t\t    struct address_space *mapping,\n 1766: \t\t\t    pgoff_t index, void *expected, gfp_t gfp);"
+    },
+    {
+      "packet_id": "B033",
+      "rev": "121f9fd1c308",
+      "engine": "EC",
+      "check": "未映射",
+      "file": "arch/riscv/include/asm/pgtable.h",
+      "line": 852,
+      "func": "pmd_mkwrite_novma",
+      "arch": "riscv",
+      "sig": "EC|PT|pmd_mkwrite_novma|id:pfn→transform|pmd_pfn|组合 11|构建 riscv64_thp",
+      "resource": "未定义形态：EC",
+      "prop": "未定义形态：EC",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  834: static inline int pmd_user(pmd_t pmd)\n  835: {\n  836: \treturn pte_user(pmd_pte(pmd));\n  837: }\n  838: \n  839: static inline pmd_t pmd_mkold(pmd_t pmd)\n  840: {\n  841: \treturn pte_pmd(pte_mkold(pmd_pte(pmd)));\n  842: }\n  843: \n  844: static inline pmd_t pmd_mkyoung(pmd_t pmd)\n  845: {\n  846: \treturn pte_pmd(pte_mkyoung(pmd_pte(pmd)));\n  847: }\n  848: \n  849: pmd_t pmd_mkwrite(pmd_t pmd, struct vm_area_struct *vma);\n  850: #define pmd_mkwrite pmd_mkwrite\n  851: \n  852: static inline pmd_t pmd_mkwrite_novma(pmd_t pmd)\n  853: {\n  854: \treturn pte_pmd(pte_mkwrite_novma(pmd_pte(pmd)));\n  855: }\n  856: \n  857: static inline pmd_t pmd_mkwrite_shstk(pmd_t pte)\n  858: {\n  859: \treturn __pmd((pmd_val(pte) & ~(_PAGE_LEAF)) | _PAGE_WRITE);\n  860: }\n  861: \n  862: static inline pmd_t pmd_wrprotect(pmd_t pmd)\n  863: {\n  864: \treturn pte_pmd(pte_wrprotect(pmd_pte(pmd)));\n  865: }\n  866: \n  867: static inline pmd_t pmd_mkclean(pmd_t pmd)\n  868: {\n  869: \treturn pte_pmd(pte_mkclean(pmd_pte(pmd)));\n  870: }"
+    },
+    {
+      "packet_id": "B034",
+      "rev": "07b4377bdbe7",
+      "engine": "XV",
+      "check": "资源状态失配",
+      "file": "mm/memory.c",
+      "line": 2367,
+      "func": "insert_page_into_pte_locked",
+      "arch": "",
+      "sig": "lift|maybe_mkwrite@0|pte_mkwrite_novma|*pte",
+      "resource": "页表项 `*pte`（经辅助函数 maybe_mkwrite() 第 1 个参数传入，maybe_mkwrite 内部对它调用 pte_mkwrite_novma()）",
+      "prop": "调用 pte_mkwrite_novma() 时该项是 present 项（修改接口，用在非 present 项上会把项改坏）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "plain/marker",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "sd/marker",
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "x86_64",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "plain/marker",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "sd/marker",
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "arm64",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "plain/marker",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "sd/marker",
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "arm",
+          "verdict": "实证",
+          "bad": []
+        },
+        {
+          "build": "powerpc",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w"
+          ]
+        }
+      ],
+      "snippet": " 2349: }\n 2350: \n 2351: static int insert_page_into_pte_locked(struct vm_area_struct *vma, pte_t *pte,\n 2352: \t\t\t\tunsigned long addr, struct page *page,\n 2353: \t\t\t\tpgprot_t prot, bool mkwrite)\n 2354: {\n 2355: \tstruct folio *folio = page_folio(page);\n 2356: \tpte_t pteval = ptep_get(pte);\n 2357: \n 2358: \tif (!pte_none(pteval)) {\n 2359: \t\tif (!mkwrite)\n 2360: \t\t\treturn -EBUSY;\n 2361: \n 2362: \t\t/* see insert_pfn(). */\n 2363: \t\tif (pte_pfn(pteval) != page_to_pfn(page)) {\n 2364: \t\t\tWARN_ON_ONCE(!is_zero_pfn(pte_pfn(pteval)));\n 2365: \t\t\treturn -EFAULT;\n 2366: \t\t}\n 2367: \t\tpteval = maybe_mkwrite(pteval, vma);\n 2368: \t\tpteval = pte_mkyoung(pteval);\n 2369: \t\tif (ptep_set_access_flags(vma, addr, pte, pteval, 1))\n 2370: \t\t\tupdate_mmu_cache(vma, addr, pte);\n 2371: \t\treturn 0;\n 2372: \t}\n 2373: \n 2374: \t/* Ok, finally just insert the thing.. */\n 2375: \tpteval = mk_pte(page, prot);\n 2376: \tif (unlikely(is_zero_folio(folio))) {\n 2377: \t\tpteval = pte_mkspecial(pteval);\n 2378: \t} else {\n 2379: \t\tfolio_get(folio);\n 2380: \t\tpteval = mk_pte(page, prot);\n 2381: \t\tif (mkwrite) {\n 2382: \t\t\tpteval = pte_mkyoung(pteval);\n 2383: \t\t\tpteval = maybe_mkwrite(pte_mkdirty(pteval), vma);\n 2384: \t\t}\n 2385: \t\tinc_mm_counter(vma->vm_mm, mm_counter_file(folio));"
+    },
+    {
+      "packet_id": "B035",
+      "rev": "1a087033a6ba",
+      "engine": "EC",
+      "check": "未映射",
+      "file": "arch/riscv/include/asm/pgtable.h",
+      "line": 1090,
+      "func": "pud_mkwrite",
+      "arch": "riscv",
+      "sig": "EC|PT|pud_mkwrite|id:pfn→transform|pud_pfn|组合 1|构建 riscv64_thp",
+      "resource": "未定义形态：EC",
+      "prop": "未定义形态：EC",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": " 1072: \treturn pte_pud(pte_mkyoung(pud_pte(pud)));\n 1073: }\n 1074: \n 1075: static inline pud_t pud_mkold(pud_t pud)\n 1076: {\n 1077: \treturn pte_pud(pte_mkold(pud_pte(pud)));\n 1078: }\n 1079: \n 1080: static inline pud_t pud_mkdirty(pud_t pud)\n 1081: {\n 1082: \treturn pte_pud(pte_mkdirty(pud_pte(pud)));\n 1083: }\n 1084: \n 1085: static inline pud_t pud_mkclean(pud_t pud)\n 1086: {\n 1087: \treturn pte_pud(pte_mkclean(pud_pte(pud)));\n 1088: }\n 1089: \n 1090: static inline pud_t pud_mkwrite(pud_t pud)\n 1091: {\n 1092: \treturn pte_pud(pte_mkwrite_novma(pud_pte(pud)));\n 1093: }\n 1094: \n 1095: static inline pud_t pud_mkhuge(pud_t pud)\n 1096: {\n 1097: \treturn pud;\n 1098: }\n 1099: \n 1100: static inline int pudp_set_access_flags(struct vm_area_struct *vma,\n 1101: \t\t\t\t\tunsigned long address, pud_t *pudp,\n 1102: \t\t\t\t\tpud_t entry, int dirty)\n 1103: {\n 1104: \treturn ptep_set_access_flags(vma, address, (pte_t *)pudp, pud_pte(entry), dirty);\n 1105: }\n 1106: \n 1107: static inline bool pudp_test_and_clear_young(struct vm_area_struct *vma,\n 1108: \t\tunsigned long address, pud_t *pudp)"
+    },
+    {
+      "packet_id": "B036",
+      "rev": "121f9fd1c308",
+      "engine": "XV",
+      "check": "资源状态失配",
+      "file": "mm/vmscan.c",
+      "line": 3601,
+      "func": "walk_pmd_range_locked",
+      "arch": "",
+      "sig": "lift|pmdp_test_and_clear_young@2|pmd_mkold|*pmd+i",
+      "resource": "页表项 `*pmd+i`（经辅助函数 pmdp_test_and_clear_young() 第 3 个参数传入，pmdp_test_and_clear_young 内部对它调用 pmd_mkold()）",
+      "prop": "调用 pmd_mkold() 时该项是 present 项（修改接口，用在非 present 项上会把项改坏）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "arm64",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "powerpc",
+          "verdict": "不适用",
+          "bad": null
+        }
+      ],
+      "snippet": " 3583: \tif (!spin_trylock(ptl))\n 3584: \t\tgoto done;\n 3585: \n 3586: \tlazy_mmu_mode_enable();\n 3587: \n 3588: \tdo {\n 3589: \t\tunsigned long pfn;\n 3590: \t\tstruct folio *folio;\n 3591: \n 3592: \t\t/* don't round down the first address */\n 3593: \t\taddr = i ? (*first & PMD_MASK) + i * PMD_SIZE : *first;\n 3594: \n 3595: \t\tif (!pmd_present(pmd[i]))\n 3596: \t\t\tgoto next;\n 3597: \n 3598: \t\tif (!pmd_trans_huge(pmd[i])) {\n 3599: \t\t\tif (!walk->force_scan && should_clear_pmd_young() &&\n 3600: \t\t\t    !mm_has_notifiers(args->mm))\n 3601: \t\t\t\tpmdp_test_and_clear_young(vma, addr, pmd + i);\n 3602: \t\t\tgoto next;\n 3603: \t\t}\n 3604: \n 3605: \t\tpfn = get_pmd_pfn(pmd[i], vma, addr, pgdat);\n 3606: \t\tif (pfn == -1)\n 3607: \t\t\tgoto next;\n 3608: \n 3609: \t\tfolio = get_pfn_folio(pfn, memcg, pgdat);\n 3610: \t\tif (!folio)\n 3611: \t\t\tgoto next;\n 3612: \n 3613: \t\tif (!pmdp_test_and_clear_young_notify(vma, addr, pmd + i))\n 3614: \t\t\tgoto next;\n 3615: \n 3616: \t\tif (last != folio) {\n 3617: \t\t\twalk_update_folio(walk, last, gen, dirty);\n 3618: \n 3619: \t\t\tlast = folio;"
+    },
+    {
+      "packet_id": "B037",
+      "rev": "1a087033a6ba",
+      "engine": "EC",
+      "check": "资源状态失配",
+      "file": "arch/powerpc/include/asm/book3s/64/pgtable.h",
+      "line": 901,
+      "func": "pud_wrprotect",
+      "arch": "powerpc",
+      "sig": "EC|PT|pud_wrprotect|false→true|pud_present|组合 1|构建 ppc64le",
+      "resource": "经 pud_wrprotect() 处理后的页表项（构建 ppc64le）",
+      "prop": "观察 pud_present() 的结果与多数架构一致（多数为 false，本构建为 true）",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  883: {\n  884: \treturn __pte_raw(pud_raw(pud));\n  885: }\n  886: \n  887: static inline pud_t pte_pud(pte_t pte)\n  888: {\n  889: \treturn __pud_raw(pte_raw(pte));\n  890: }\n  891: \n  892: static inline pte_t *pudp_ptep(pud_t *pud)\n  893: {\n  894: \treturn (pte_t *)pud;\n  895: }\n  896: \n  897: #define pud_pfn(pud)\t\tpte_pfn(pud_pte(pud))\n  898: #define pud_dirty(pud)\t\tpte_dirty(pud_pte(pud))\n  899: #define pud_young(pud)\t\tpte_young(pud_pte(pud))\n  900: #define pud_mkold(pud)\t\tpte_pud(pte_mkold(pud_pte(pud)))\n  901: #define pud_wrprotect(pud)\tpte_pud(pte_wrprotect(pud_pte(pud)))\n  902: #define pud_mkdirty(pud)\tpte_pud(pte_mkdirty(pud_pte(pud)))\n  903: #define pud_mkclean(pud)\tpte_pud(pte_mkclean(pud_pte(pud)))\n  904: #define pud_mkyoung(pud)\tpte_pud(pte_mkyoung(pud_pte(pud)))\n  905: #define pud_mkwrite(pud)\tpte_pud(pte_mkwrite_novma(pud_pte(pud)))\n  906: #define pud_write(pud)\t\tpte_write(pud_pte(pud))\n  907: \n  908: #ifdef CONFIG_HAVE_ARCH_SOFT_DIRTY\n  909: #define pud_soft_dirty(pmd)    pte_soft_dirty(pud_pte(pud))\n  910: #define pud_mksoft_dirty(pmd)  pte_pud(pte_mksoft_dirty(pud_pte(pud)))\n  911: #define pud_clear_soft_dirty(pmd) pte_pud(pte_clear_soft_dirty(pud_pte(pud)))\n  912: #endif /* CONFIG_HAVE_ARCH_SOFT_DIRTY */\n  913: \n  914: static inline int pud_bad(pud_t pud)\n  915: {\n  916: \tif (radix_enabled())\n  917: \t\treturn radix__pud_bad(pud);\n  918: \treturn hash__pud_bad(pud);\n  919: }"
+    },
+    {
+      "packet_id": "B038",
+      "rev": "07b4377bdbe7",
+      "engine": "ORD",
+      "check": "资源状态失配",
+      "file": "mm/swap_table.h",
+      "line": 253,
+      "func": "swap_table_get",
+      "arch": "",
+      "sig": "SWAPFILE_CLUSTER",
+      "resource": "由页大小派生的阶数/大小 SWAPFILE_CLUSTER",
+      "prop": "在每种“架构 × 页大小”下都不超过页缓存上限 MAX_PAGECACHE_ORDER",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  235: \tVM_WARN_ON_ONCE(off >= SWAPFILE_CLUSTER);\n  236: \t/* Ordering is guaranteed by cluster lock, relax */\n  237: \treturn atomic_long_xchg_relaxed(&table[off], swp_tb);\n  238: }\n  239: \n  240: static inline unsigned long __swap_table_get(struct swap_cluster_info *ci,\n  241: \t\t\t\t\t     unsigned int off)\n  242: {\n  243: \tatomic_long_t *table;\n  244: \n  245: \tVM_WARN_ON_ONCE(off >= SWAPFILE_CLUSTER);\n  246: \ttable = rcu_dereference_check(ci->table, lockdep_is_held(&ci->lock));\n  247: \n  248: \treturn atomic_long_read(&table[off]);\n  249: }\n  250: \n  251: static inline unsigned long swap_table_get(struct swap_cluster_info *ci,\n  252: \t\t\t\t\tunsigned int off)\n  253: {\n  254: \tatomic_long_t *table;\n  255: \tunsigned long swp_tb;\n  256: \n  257: \tVM_WARN_ON_ONCE(off >= SWAPFILE_CLUSTER);\n  258: \n  259: \trcu_read_lock();\n  260: \ttable = rcu_dereference(ci->table);\n  261: \tswp_tb = table ? atomic_long_read(&table[off]) : null_to_swp_tb();\n  262: \trcu_read_unlock();\n  263: \n  264: \treturn swp_tb;\n  265: }\n  266: \n  267: static inline void __swap_table_set_zero(struct swap_cluster_info *ci,\n  268: \t\t\t\t\t unsigned int ci_off)\n  269: {\n  270: #if SWAP_TABLE_HAS_ZEROFLAG\n  271: \tunsigned long swp_tb = __swap_table_get(ci, ci_off);"
+    },
+    {
+      "packet_id": "B039",
+      "rev": "1a087033a6ba",
+      "engine": "P1",
+      "check": "资源状态失配",
+      "file": "mm/huge_memory.c",
+      "line": 3407,
+      "func": "__discard_anon_folio_pmd_locked",
+      "arch": "",
+      "sig": "pmd_dirty|*pmdp",
+      "resource": "页表项 `*pmdp`（交给 pmd_dirty()）",
+      "prop": "调用 pmd_dirty() 时该项是 present 项（pmd_dirty 只对 present 项有定义）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "powerpc",
+          "verdict": "未知",
+          "bad": null
+        }
+      ],
+      "snippet": " 3389: \t * If that is ever changed (perhaps for mlock), update remap_page().\n 3390: \t */\n 3391: \tif (folio_test_anon(folio))\n 3392: \t\ttry_to_migrate(folio, ttu_flags);\n 3393: \telse\n 3394: \t\ttry_to_unmap(folio, ttu_flags | TTU_IGNORE_MLOCK);\n 3395: \n 3396: \ttry_to_unmap_flush();\n 3397: }\n 3398: \n 3399: static bool __discard_anon_folio_pmd_locked(struct vm_area_struct *vma,\n 3400: \t\t\t\t\t    unsigned long addr, pmd_t *pmdp,\n 3401: \t\t\t\t\t    struct folio *folio)\n 3402: {\n 3403: \tstruct mm_struct *mm = vma->vm_mm;\n 3404: \tint ref_count, map_count;\n 3405: \tpmd_t orig_pmd = *pmdp;\n 3406: \n 3407: \tif (pmd_dirty(orig_pmd))\n 3408: \t\tfolio_set_dirty(folio);\n 3409: \tif (folio_test_dirty(folio) && !(vma->vm_flags & VM_DROPPABLE)) {\n 3410: \t\tfolio_set_swapbacked(folio);\n 3411: \t\treturn false;\n 3412: \t}\n 3413: \n 3414: \torig_pmd = pmdp_huge_clear_flush(vma, addr, pmdp);\n 3415: \n 3416: \t/*\n 3417: \t * Syncing against concurrent GUP-fast:\n 3418: \t * - clear PMD; barrier; read refcount\n 3419: \t * - inc refcount; barrier; read PMD\n 3420: \t */\n 3421: \tsmp_mb();\n 3422: \n 3423: \tref_count = folio_ref_count(folio);\n 3424: \tmap_count = folio_mapcount(folio);\n 3425: "
+    },
+    {
+      "packet_id": "B040",
+      "rev": "1a087033a6ba",
+      "engine": "WS",
+      "check": "类型或位宽失配",
+      "file": "drivers/pci/pci.c",
+      "line": 233,
+      "func": "__pci_ioremap_resource",
+      "arch": "arm",
+      "sig": "WS|T-down|ioremap_wc#1|resource_size_t->size_t",
+      "resource": "作为第 1 个实参传给 `ioremap_wc()` 的值 `size`（resource_size_t → size_t）",
+      "prop": "在这些 32 位构建上，这个值跨过边界时放得下目标类型，高位不被截掉",
+      "path_outcome": null,
+      "per_build_summary": [],
+      "snippet": "  215: \n  216: #ifdef CONFIG_HAS_IOMEM\n  217: static void __iomem *__pci_ioremap_resource(struct pci_dev *pdev, int bar,\n  218: \t\t\t\t\t    bool write_combine)\n  219: {\n  220: \tstruct resource *res = &pdev->resource[bar];\n  221: \tresource_size_t start = res->start;\n  222: \tresource_size_t size = resource_size(res);\n  223: \n  224: \t/*\n  225: \t * Make sure the BAR is actually a memory resource, not an IO resource\n  226: \t */\n  227: \tif (res->flags & IORESOURCE_UNSET || !(res->flags & IORESOURCE_MEM)) {\n  228: \t\tpci_err(pdev, \"can't ioremap BAR %d: %pR\\n\", bar, res);\n  229: \t\treturn NULL;\n  230: \t}\n  231: \n  232: \tif (write_combine)\n  233: \t\treturn ioremap_wc(start, size);\n  234: \n  235: \treturn ioremap(start, size);\n  236: }\n  237: \n  238: void __iomem *pci_ioremap_bar(struct pci_dev *pdev, int bar)\n  239: {\n  240: \treturn __pci_ioremap_resource(pdev, bar, false);\n  241: }\n  242: EXPORT_SYMBOL_GPL(pci_ioremap_bar);\n  243: \n  244: void __iomem *pci_ioremap_wc_bar(struct pci_dev *pdev, int bar)\n  245: {\n  246: \treturn __pci_ioremap_resource(pdev, bar, true);\n  247: }\n  248: EXPORT_SYMBOL_GPL(pci_ioremap_wc_bar);\n  249: #endif\n  250: \n  251: /**"
+    },
+    {
+      "packet_id": "B041",
+      "rev": "1a087033a6ba",
+      "engine": "ORD",
+      "check": "资源状态失配",
+      "file": "mm/swapfile.c",
+      "line": 790,
+      "func": "swap_cluster_setup_bad_slot",
+      "arch": "",
+      "sig": "SWAPFILE_CLUSTER",
+      "resource": "由页大小派生的阶数/大小 SWAPFILE_CLUSTER",
+      "prop": "在每种“架构 × 页大小”下都不超过页缓存上限 MAX_PAGECACHE_ORDER",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  772: \t\tif (ci->flags != CLUSTER_FLAG_FRAG)\n  773: \t\t\tmove_cluster(si, ci, &si->frag_clusters[ci->order],\n  774: \t\t\t\t     CLUSTER_FLAG_FRAG);\n  775: \t} else {\n  776: \t\tif (ci->flags != CLUSTER_FLAG_FULL)\n  777: \t\t\tmove_cluster(si, ci, &si->full_clusters,\n  778: \t\t\t\t     CLUSTER_FLAG_FULL);\n  779: \t}\n  780: }\n  781: \n  782: /*\n  783:  * The cluster corresponding to @offset will be accounted as having one bad\n  784:  * slot. The cluster will not be added to the free cluster list, and its\n  785:  * usage counter will be increased by 1. Only used for initialization.\n  786:  */\n  787: static int swap_cluster_setup_bad_slot(struct swap_info_struct *si,\n  788: \t\t\t\t       struct swap_cluster_info *cluster_info,\n  789: \t\t\t\t       unsigned int offset, bool mask)\n  790: {\n  791: \tunsigned int ci_off = offset % SWAPFILE_CLUSTER;\n  792: \tunsigned long idx = offset / SWAPFILE_CLUSTER;\n  793: \tstruct swap_cluster_info *ci;\n  794: \tint ret = 0;\n  795: \n  796: \t/* si->max may got shrunk by swap swap_activate() */\n  797: \tif (offset >= si->max && !mask) {\n  798: \t\tpr_debug(\"Ignoring bad slot %u (max: %u)\\n\", offset, si->max);\n  799: \t\treturn 0;\n  800: \t}\n  801: \t/*\n  802: \t * Account it, skip header slot: si->pages is initiated as\n  803: \t * si->max - 1. Also skip the masking of last cluster,\n  804: \t * si->pages doesn't include that part.\n  805: \t */\n  806: \tif (offset && !mask)\n  807: \t\tsi->pages -= 1;\n  808: \tif (!si->pages) {"
+    },
+    {
+      "packet_id": "B042",
+      "rev": "07b4377bdbe7",
+      "engine": "EC",
+      "check": "资源状态失配",
+      "file": "arch/powerpc/include/asm/book3s/64/pgtable.h",
+      "line": 901,
+      "func": "pud_wrprotect",
+      "arch": "powerpc",
+      "sig": "EC|PT|pud_wrprotect|false→true|pud_present|组合 1|构建 ppc64le",
+      "resource": "经 pud_wrprotect() 处理后的页表项（构建 ppc64le）",
+      "prop": "观察 pud_present() 的结果与多数架构一致（多数为 false，本构建为 true）",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  883: {\n  884: \treturn __pte_raw(pud_raw(pud));\n  885: }\n  886: \n  887: static inline pud_t pte_pud(pte_t pte)\n  888: {\n  889: \treturn __pud_raw(pte_raw(pte));\n  890: }\n  891: \n  892: static inline pte_t *pudp_ptep(pud_t *pud)\n  893: {\n  894: \treturn (pte_t *)pud;\n  895: }\n  896: \n  897: #define pud_pfn(pud)\t\tpte_pfn(pud_pte(pud))\n  898: #define pud_dirty(pud)\t\tpte_dirty(pud_pte(pud))\n  899: #define pud_young(pud)\t\tpte_young(pud_pte(pud))\n  900: #define pud_mkold(pud)\t\tpte_pud(pte_mkold(pud_pte(pud)))\n  901: #define pud_wrprotect(pud)\tpte_pud(pte_wrprotect(pud_pte(pud)))\n  902: #define pud_mkdirty(pud)\tpte_pud(pte_mkdirty(pud_pte(pud)))\n  903: #define pud_mkclean(pud)\tpte_pud(pte_mkclean(pud_pte(pud)))\n  904: #define pud_mkyoung(pud)\tpte_pud(pte_mkyoung(pud_pte(pud)))\n  905: #define pud_mkwrite(pud)\tpte_pud(pte_mkwrite_novma(pud_pte(pud)))\n  906: #define pud_write(pud)\t\tpte_write(pud_pte(pud))\n  907: \n  908: #ifdef CONFIG_HAVE_ARCH_SOFT_DIRTY\n  909: #define pud_soft_dirty(pmd)    pte_soft_dirty(pud_pte(pud))\n  910: #define pud_mksoft_dirty(pmd)  pte_pud(pte_mksoft_dirty(pud_pte(pud)))\n  911: #define pud_clear_soft_dirty(pmd) pte_pud(pte_clear_soft_dirty(pud_pte(pud)))\n  912: #endif /* CONFIG_HAVE_ARCH_SOFT_DIRTY */\n  913: \n  914: static inline int pud_bad(pud_t pud)\n  915: {\n  916: \tif (radix_enabled())\n  917: \t\treturn radix__pud_bad(pud);\n  918: \treturn hash__pud_bad(pud);\n  919: }"
+    },
+    {
+      "packet_id": "B043",
+      "rev": "121f9fd1c308",
+      "engine": "P1",
+      "check": "资源状态失配",
+      "file": "mm/page_table_check.c",
+      "line": 269,
+      "func": "__page_table_check_pte_clear_range",
+      "arch": "",
+      "sig": "pmd_leaf|pmd",
+      "resource": "页表项 `pmd`（交给 pmd_leaf()）",
+      "prop": "调用 pmd_leaf() 时该项是 present 项（pmd_leaf 只对 present 项有定义）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "不适用",
+          "bad": null
+        },
+        {
+          "build": "powerpc",
+          "verdict": "不适用",
+          "bad": null
+        }
+      ],
+      "snippet": "  251: \n  252: \tif (&init_mm == mm)\n  253: \t\treturn;\n  254: \n  255: \tfor (i = 0; i < nr; i++)\n  256: \t\t__page_table_check_pud_clear(mm, addr + PUD_SIZE * i, *(pudp + i));\n  257: \tif (pud_user_accessible_page(mm, addr, pud))\n  258: \t\tpage_table_check_set(pud_pfn(pud), stride * nr, pud_write(pud));\n  259: }\n  260: EXPORT_SYMBOL(__page_table_check_puds_set);\n  261: \n  262: void __page_table_check_pte_clear_range(struct mm_struct *mm,\n  263: \t\t\t\t\tunsigned long addr,\n  264: \t\t\t\t\tpmd_t pmd)\n  265: {\n  266: \tif (&init_mm == mm)\n  267: \t\treturn;\n  268: \n  269: \tif (!pmd_bad(pmd) && !pmd_leaf(pmd)) {\n  270: \t\tpte_t *ptep = pte_offset_map(&pmd, addr);\n  271: \t\tunsigned long i;\n  272: \n  273: \t\tif (WARN_ON(!ptep))\n  274: \t\t\treturn;\n  275: \t\tfor (i = 0; i < PTRS_PER_PTE; i++) {\n  276: \t\t\t__page_table_check_pte_clear(mm, addr, ptep_get(ptep));\n  277: \t\t\taddr += PAGE_SIZE;\n  278: \t\t\tptep++;\n  279: \t\t}\n  280: \t\tpte_unmap(ptep - PTRS_PER_PTE);\n  281: \t}\n  282: }"
+    },
+    {
+      "packet_id": "B044",
+      "rev": "121f9fd1c308",
+      "engine": "CTX",
+      "check": "资源状态失配",
+      "file": "kernel/power/snapshot.c",
+      "line": 71,
+      "func": "set_memory_rw",
+      "arch": "loongarch",
+      "sig": "set_memory_rw|loongarch|sleep|调用点 kernel/power/snapshot.c:71 hibernate_restore_unprotect_page",
+      "resource": "架构钩子 set_memory_rw() 的 loongarch 实现（调用点 kernel/power/snapshot.c:71 hibernate_restore_unprotect_page）",
+      "prop": "在调用点的上下文（原子/持锁）里调用它不会睡眠",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "   53: \thibernate_restore_protection_active = hibernate_restore_protection;\n   54: }\n   55: \n   56: static inline void hibernate_restore_protection_end(void)\n   57: {\n   58: \thibernate_restore_protection_active = false;\n   59: }\n   60: \n   61: static inline int __must_check hibernate_restore_protect_page(void *page_address)\n   62: {\n   63: \tif (hibernate_restore_protection_active)\n   64: \t\treturn set_memory_ro((unsigned long)page_address, 1);\n   65: \treturn 0;\n   66: }\n   67: \n   68: static inline int hibernate_restore_unprotect_page(void *page_address)\n   69: {\n   70: \tif (hibernate_restore_protection_active)\n   71: \t\treturn set_memory_rw((unsigned long)page_address, 1);\n   72: \treturn 0;\n   73: }\n   74: #else\n   75: static inline void hibernate_restore_protection_begin(void) {}\n   76: static inline void hibernate_restore_protection_end(void) {}\n   77: static inline int __must_check hibernate_restore_protect_page(void *page_address) {return 0; }\n   78: static inline int hibernate_restore_unprotect_page(void *page_address) {return 0; }\n   79: #endif /* CONFIG_STRICT_KERNEL_RWX  && CONFIG_ARCH_HAS_SET_MEMORY */\n   80: \n   81: \n   82: /*\n   83:  * The calls to set_direct_map_*() should not fail because remapping a page\n   84:  * here means that we only update protection bits in an existing PTE.\n   85:  * It is still worth to have a warning here if something changes and this\n   86:  * will no longer be the case.\n   87:  */\n   88: static inline void hibernate_map_page(struct page *page)\n   89: {"
+    },
+    {
+      "packet_id": "B045",
+      "rev": "121f9fd1c308",
+      "engine": "XV",
+      "check": "资源状态失配",
+      "file": "mm/madvise.c",
+      "line": 350,
+      "func": "madvise_folio_pte_batch",
+      "arch": "",
+      "sig": "lift|folio_pte_batch_flags@3|pte_pfn|*ptentp",
+      "resource": "页表项 `*ptentp`（经辅助函数 folio_pte_batch_flags() 第 4 个参数传入，folio_pte_batch_flags 内部对它调用 pte_pfn()）",
+      "prop": "调用 pte_pfn() 时该项是 present 项（只读 present 项的接口）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl"
+          ]
+        },
+        {
+          "build": "arm64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w"
+          ]
+        },
+        {
+          "build": "powerpc",
+          "verdict": "实证",
+          "bad": []
+        }
+      ],
+      "snippet": "  332: \t\treturn false;\n  333: \t/*\n  334: \t * paging out pagecache only for non-anonymous mappings that correspond\n  335: \t * to the files the calling process could (if tried) open for writing;\n  336: \t * otherwise we'd be including shared non-exclusive mappings, which\n  337: \t * opens a side channel.\n  338: \t */\n  339: \treturn inode_owner_or_capable(&nop_mnt_idmap,\n  340: \t\t\t\t      file_inode(vma->vm_file)) ||\n  341: \t       file_permission(vma->vm_file, MAY_WRITE) == 0;\n  342: }\n  343: \n  344: static inline int madvise_folio_pte_batch(unsigned long addr, unsigned long end,\n  345: \t\t\t\t\t  struct folio *folio, pte_t *ptep,\n  346: \t\t\t\t\t  pte_t *ptentp)\n  347: {\n  348: \tint max_nr = (end - addr) / PAGE_SIZE;\n  349: \n  350: \treturn folio_pte_batch_flags(folio, NULL, ptep, ptentp, max_nr,\n  351: \t\t\t\t     FPB_MERGE_YOUNG_DIRTY);\n  352: }\n  353: \n  354: static int madvise_cold_or_pageout_pte_range(pmd_t *pmd,\n  355: \t\t\t\tunsigned long addr, unsigned long end,\n  356: \t\t\t\tstruct mm_walk *walk)\n  357: {\n  358: \tstruct madvise_walk_private *private = walk->private;\n  359: \tstruct mmu_gather *tlb = private->tlb;\n  360: \tbool pageout = private->pageout;\n  361: \tstruct mm_struct *mm = tlb->mm;\n  362: \tstruct vm_area_struct *vma = walk->vma;\n  363: \tpte_t *start_pte, *pte, ptent;\n  364: \tspinlock_t *ptl;\n  365: \tstruct folio *folio = NULL;\n  366: \tLIST_HEAD(folio_list);\n  367: \tbool pageout_anon_only_filter;\n  368: \tunsigned int batch_count = 0;"
+    },
+    {
+      "packet_id": "B046",
+      "rev": "1a087033a6ba",
+      "engine": "WS",
+      "check": "类型或位宽失配",
+      "file": "include/acpi/acpi_io.h",
+      "line": 13,
+      "func": "acpi_os_ioremap",
+      "arch": "i386",
+      "sig": "WS|T-down|ioremap_cache#0|acpi_physical_address->resource_size_t",
+      "resource": "作为第 0 个实参传给 `ioremap_cache()` 的值 `phys`（acpi_physical_address → resource_size_t）",
+      "prop": "在这些 32 位构建上，这个值跨过边界时放得下目标类型，高位不被截掉",
+      "path_outcome": null,
+      "per_build_summary": [],
+      "snippet": "    1: /* SPDX-License-Identifier: GPL-2.0 */\n    2: #ifndef _ACPI_IO_H_\n    3: #define _ACPI_IO_H_\n    4: \n    5: #include <linux/io.h>\n    6: \n    7: #include <asm/acpi.h>\n    8: \n    9: #ifndef acpi_os_ioremap\n   10: static inline void __iomem *acpi_os_ioremap(acpi_physical_address phys,\n   11: \t\t\t\t\t    acpi_size size)\n   12: {\n   13:        return ioremap_cache(phys, size);\n   14: }\n   15: #endif\n   16: \n   17: extern bool acpi_permanent_mmap;\n   18: \n   19: void __iomem __ref\n   20: *acpi_os_map_iomem(acpi_physical_address phys, acpi_size size);\n   21: void __ref acpi_os_unmap_iomem(void __iomem *virt, acpi_size size);\n   22: void __iomem *acpi_os_get_iomem(acpi_physical_address phys, unsigned int size);\n   23: \n   24: void __iomem *acpi_os_map_generic_address(struct acpi_generic_address *addr);\n   25: void acpi_os_unmap_generic_address(struct acpi_generic_address *addr);\n   26: \n   27: #endif"
+    },
+    {
+      "packet_id": "B047",
+      "rev": "1a087033a6ba",
+      "engine": "P1",
+      "check": "资源状态失配",
+      "file": "mm/vmscan.c",
+      "line": 3365,
+      "func": "get_pte_pfn",
+      "arch": "",
+      "sig": "pte_pfn|pte",
+      "resource": "页表项 `pte`（交给 pte_pfn()）",
+      "prop": "调用 pte_pfn() 时该项是 present 项（pte_pfn 只对 present 项有定义）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl"
+          ]
+        },
+        {
+          "build": "arm64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w"
+          ]
+        },
+        {
+          "build": "powerpc",
+          "verdict": "实证",
+          "bad": []
+        }
+      ],
+      "snippet": " 3347: \t\tif (end && end <= args->vma->vm_start)\n 3348: \t\t\treturn false;\n 3349: \n 3350: \t\tif (should_skip_vma(args->vma->vm_start, args->vma->vm_end, args))\n 3351: \t\t\tcontinue;\n 3352: \n 3353: \t\t*vm_start = max(start, args->vma->vm_start);\n 3354: \t\t*vm_end = min(end - 1, args->vma->vm_end - 1) + 1;\n 3355: \n 3356: \t\treturn true;\n 3357: \t}\n 3358: \n 3359: \treturn false;\n 3360: }\n 3361: \n 3362: static unsigned long get_pte_pfn(pte_t pte, struct vm_area_struct *vma, unsigned long addr,\n 3363: \t\t\t\t struct pglist_data *pgdat)\n 3364: {\n 3365: \tunsigned long pfn = pte_pfn(pte);\n 3366: \n 3367: \tVM_WARN_ON_ONCE(addr < vma->vm_start || addr >= vma->vm_end);\n 3368: \n 3369: \tif (!pte_present(pte) || is_zero_pfn(pfn))\n 3370: \t\treturn -1;\n 3371: \n 3372: \tif (WARN_ON_ONCE(pte_special(pte)))\n 3373: \t\treturn -1;\n 3374: \n 3375: \tif (!pte_young(pte) && !mm_has_notifiers(vma->vm_mm))\n 3376: \t\treturn -1;\n 3377: \n 3378: \tif (WARN_ON_ONCE(!pfn_valid(pfn)))\n 3379: \t\treturn -1;\n 3380: \n 3381: \tif (pfn < pgdat->node_start_pfn || pfn >= pgdat_end_pfn(pgdat))\n 3382: \t\treturn -1;\n 3383: "
+    },
+    {
+      "packet_id": "B048",
+      "rev": "1a087033a6ba",
+      "engine": "ORD",
+      "check": "资源状态失配",
+      "file": "mm/swapfile.c",
+      "line": 178,
+      "func": "swap_only_has_cache",
+      "arch": "",
+      "sig": "SWAPFILE_CLUSTER",
+      "resource": "由页大小派生的阶数/大小 SWAPFILE_CLUSTER",
+      "prop": "在每种“架构 × 页大小”下都不超过页缓存上限 MAX_PAGECACHE_ORDER",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  160: #define SWAP_USAGE_COUNTER_MASK (~SWAP_USAGE_OFFLIST_BIT)\n  161: static long swap_usage_in_pages(struct swap_info_struct *si)\n  162: {\n  163: \treturn atomic_long_read(&si->inuse_pages) & SWAP_USAGE_COUNTER_MASK;\n  164: }\n  165: \n  166: /* Reclaim the swap entry anyway if possible */\n  167: #define TTRS_ANYWAY\t\t0x1\n  168: /*\n  169:  * Reclaim the swap entry if there are no more mappings of the\n  170:  * corresponding page\n  171:  */\n  172: #define TTRS_UNMAPPED\t\t0x2\n  173: /* Reclaim the swap entry if swap is getting full */\n  174: #define TTRS_FULL\t\t0x4\n  175: \n  176: static bool swap_only_has_cache(struct swap_cluster_info *ci,\n  177: \t\t\t\tunsigned long offset, int nr_pages)\n  178: {\n  179: \tunsigned int ci_off = offset % SWAPFILE_CLUSTER;\n  180: \tunsigned int ci_end = ci_off + nr_pages;\n  181: \tunsigned long swp_tb;\n  182: \n  183: \tdo {\n  184: \t\tswp_tb = __swap_table_get(ci, ci_off);\n  185: \t\tVM_WARN_ON_ONCE(!swp_tb_is_folio(swp_tb));\n  186: \t\tif (swp_tb_get_count(swp_tb))\n  187: \t\t\treturn false;\n  188: \t} while (++ci_off < ci_end);\n  189: \n  190: \treturn true;\n  191: }\n  192: \n  193: /*\n  194:  * returns number of pages in the folio that backs the swap entry. If positive,\n  195:  * the folio was reclaimed. If negative, the folio was not reclaimed. If 0, no\n  196:  * folio was associated with the swap entry."
+    },
+    {
+      "packet_id": "B049",
+      "rev": "121f9fd1c308",
+      "engine": "TLB",
+      "check": "资源状态失配",
+      "file": "mm/sparse-vmemmap.c",
+      "line": 177,
+      "func": "vmemmap_pte_populate",
+      "arch": "",
+      "sig": "T2|set_pte_at(&init_mm)",
+      "resource": "内核页表的改动：set_pte_at(&init_mm)（建立、改动或释放内核映射）",
+      "prop": "改动后本函数或调用链（向上至多 8 层）调用了 TLB/缓存刷新钩子，使改动在需要刷新的架构上生效",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  159: \t\t\tp = vmemmap_alloc_block_buf(PAGE_SIZE, node, altmap);\n  160: \t\t\tif (!p)\n  161: \t\t\t\treturn NULL;\n  162: \t\t\tptpfn = PHYS_PFN(__pa(p));\n  163: \t\t} else {\n  164: \t\t\t/*\n  165: \t\t\t * When a PTE/PMD entry is freed from the init_mm\n  166: \t\t\t * there's a free_pages() call to this page allocated\n  167: \t\t\t * above. Thus this get_page() is paired with the\n  168: \t\t\t * put_page_testzero() on the freeing path.\n  169: \t\t\t * This can only called by certain ZONE_DEVICE path,\n  170: \t\t\t * and through vmemmap_populate_compound_pages() when\n  171: \t\t\t * slab is available.\n  172: \t\t\t */\n  173: \t\t\tif (flags & VMEMMAP_POPULATE_PAGEREF)\n  174: \t\t\t\tget_page(pfn_to_page(ptpfn));\n  175: \t\t}\n  176: \t\tentry = pfn_pte(ptpfn, PAGE_KERNEL);\n  177: \t\tset_pte_at(&init_mm, addr, pte, entry);\n  178: \t}\n  179: \treturn pte;\n  180: }\n  181: \n  182: static void * __meminit vmemmap_alloc_block_zero(unsigned long size, int node)\n  183: {\n  184: \tvoid *p = vmemmap_alloc_block(size, node);\n  185: \n  186: \tif (!p)\n  187: \t\treturn NULL;\n  188: \tmemset(p, 0, size);\n  189: \n  190: \treturn p;\n  191: }\n  192: \n  193: static pmd_t * __meminit vmemmap_pmd_populate(pud_t *pud, unsigned long addr, int node)\n  194: {\n  195: \tpmd_t *pmd = pmd_offset(pud, addr);"
+    },
+    {
+      "packet_id": "B050",
+      "rev": "121f9fd1c308",
+      "engine": "XV",
+      "check": "资源状态失配",
+      "file": "mm/mremap.c",
+      "line": 291,
+      "func": "move_ptes",
+      "arch": "",
+      "sig": "lift|get_and_clear_ptes@2|pte_young|*old_ptep",
+      "resource": "页表项 `*old_ptep`（经辅助函数 get_and_clear_ptes() 第 3 个参数传入，get_and_clear_ptes 内部对它调用 pte_young()）",
+      "prop": "调用 pte_young() 时该项是 present 项（只读 present 项的接口）",
+      "path_outcome": "未知",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "实证",
+          "bad": [
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "x86_64",
+          "verdict": "实证",
+          "bad": []
+        },
+        {
+          "build": "arm64",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "plain/marker",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "sd/marker",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl",
+            "ex/marker"
+          ]
+        },
+        {
+          "build": "arm",
+          "verdict": "实证",
+          "bad": [
+            "plain/swap",
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "sd/swap",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "ex/swap",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w"
+          ]
+        },
+        {
+          "build": "powerpc",
+          "verdict": "实证",
+          "bad": []
+        }
+      ],
+      "snippet": "  273: \t\t\tcontinue;\n  274: \n  275: \t\t/*\n  276: \t\t * If we are remapping a valid PTE, make sure\n  277: \t\t * to flush TLB before we drop the PTL for the\n  278: \t\t * PTE.\n  279: \t\t *\n  280: \t\t * NOTE! Both old and new PTL matter: the old one\n  281: \t\t * for racing with folio_mkclean(), the new one to\n  282: \t\t * make sure the physical page stays valid until\n  283: \t\t * the TLB entry for the old mapping has been\n  284: \t\t * flushed.\n  285: \t\t */\n  286: \t\tif (pte_present(old_pte)) {\n  287: \t\t\tnr_ptes = mremap_folio_pte_batch(vma, old_addr, old_ptep,\n  288: \t\t\t\t\t\t\t old_pte, max_nr_ptes);\n  289: \t\t\tforce_flush = true;\n  290: \t\t}\n  291: \t\tpte = get_and_clear_ptes(mm, old_addr, old_ptep, nr_ptes);\n  292: \t\tpte = move_pte(pte, old_addr, new_addr);\n  293: \t\tpte = move_soft_dirty_pte(pte);\n  294: \n  295: \t\tif (need_clear_uffd_wp && pte_is_uffd_wp_marker(pte))\n  296: \t\t\tpte_clear(mm, new_addr, new_ptep);\n  297: \t\telse {\n  298: \t\t\tif (need_clear_uffd_wp) {\n  299: \t\t\t\tif (pte_present(pte))\n  300: \t\t\t\t\tpte = pte_clear_uffd_wp(pte);\n  301: \t\t\t\telse\n  302: \t\t\t\t\tpte = pte_swp_clear_uffd_wp(pte);\n  303: \t\t\t}\n  304: \t\t\tset_ptes(mm, new_addr, new_ptep, pte, nr_ptes);\n  305: \t\t}\n  306: \t}\n  307: \n  308: \tlazy_mmu_mode_disable();\n  309: \tif (force_flush)"
+    },
+    {
+      "packet_id": "B051",
+      "rev": "07b4377bdbe7",
+      "engine": "ORD",
+      "check": "资源状态失配",
+      "file": "mm/swapfile.c",
+      "line": 1691,
+      "func": "swap_dup_entries_cluster",
+      "arch": "",
+      "sig": "SWAPFILE_CLUSTER",
+      "resource": "由页大小派生的阶数/大小 SWAPFILE_CLUSTER",
+      "prop": "在每种“架构 × 页大小”下都不超过页缓存上限 MAX_PAGECACHE_ORDER",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": " 1673: \t}\n 1674: \n 1675: \treturn 0;\n 1676: }\n 1677: \n 1678: /**\n 1679:  * swap_dup_entries_cluster: Increase the swap count of slots within one cluster.\n 1680:  * @si: The swap device.\n 1681:  * @offset: start offset of slots.\n 1682:  * @nr: number of slots.\n 1683:  *\n 1684:  * Context: The specified slots must be pinned by existing swap count or swap\n 1685:  * cache reference, so they won't be released until this helper returns.\n 1686:  * Return: 0 on success. -ENOMEM if the swap count maxed out (SWP_TB_COUNT_MAX)\n 1687:  * and failed to allocate an extended table, -EINVAL if any entry is bad entry.\n 1688:  */\n 1689: static int swap_dup_entries_cluster(struct swap_info_struct *si,\n 1690: \t\t\t\t    pgoff_t offset, int nr)\n 1691: {\n 1692: \tint err;\n 1693: \tstruct swap_cluster_info *ci;\n 1694: \tunsigned int ci_start, ci_off, ci_end;\n 1695: \n 1696: \tci_start = offset % SWAPFILE_CLUSTER;\n 1697: \tci_end = ci_start + nr;\n 1698: \tci_off = ci_start;\n 1699: \tci = swap_cluster_lock(si, offset);\n 1700: restart:\n 1701: \tdo {\n 1702: \t\terr = __swap_cluster_dup_entry(ci, ci_off);\n 1703: \t\tif (unlikely(err)) {\n 1704: \t\t\tif (err == -ENOMEM) {\n 1705: \t\t\t\tspin_unlock(&ci->lock);\n 1706: \t\t\t\terr = swap_extend_table_alloc(si, ci, ci_off, GFP_ATOMIC);\n 1707: \t\t\t\tspin_lock(&ci->lock);\n 1708: \t\t\t\tif (!err)\n 1709: \t\t\t\t\tgoto restart;"
+    },
+    {
+      "packet_id": "B052",
+      "rev": "07b4377bdbe7",
+      "engine": "EC",
+      "check": "资源状态失配",
+      "file": "arch/loongarch/include/asm/pgtable.h",
+      "line": 402,
+      "func": "pte_mkyoung",
+      "arch": "loongarch",
+      "sig": "EC|PT|pte_mkyoung|保持→改变|pte_young|组合 1|构建 loongarch",
+      "resource": "调用 pte_mkyoung() 前后的页表项（构建 loongarch）",
+      "prop": "pte_mkyoung() 对 pte_young() 的影响与多数架构一致（多数：保持，本构建：改变）",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": "  384: \n  385: extern pgd_t swapper_pg_dir[];\n  386: extern pgd_t invalid_pg_dir[];\n  387: \n  388: /*\n  389:  * The following only work if pte_present() is true.\n  390:  * Undefined behaviour if not..\n  391:  */\n  392: static inline int pte_write(pte_t pte)\t{ return pte_val(pte) & _PAGE_WRITE; }\n  393: static inline int pte_young(pte_t pte)\t{ return pte_val(pte) & _PAGE_ACCESSED; }\n  394: static inline int pte_dirty(pte_t pte)\t{ return pte_val(pte) & (_PAGE_DIRTY | _PAGE_MODIFIED); }\n  395: \n  396: static inline pte_t pte_mkold(pte_t pte)\n  397: {\n  398: \tpte_val(pte) &= ~_PAGE_ACCESSED;\n  399: \treturn pte;\n  400: }\n  401: \n  402: static inline pte_t pte_mkyoung(pte_t pte)\n  403: {\n  404: \tpte_val(pte) |= _PAGE_ACCESSED;\n  405: \treturn pte;\n  406: }\n  407: \n  408: static inline pte_t pte_mkclean(pte_t pte)\n  409: {\n  410: \tpte_val(pte) &= ~(_PAGE_DIRTY | _PAGE_MODIFIED);\n  411: \treturn pte;\n  412: }\n  413: \n  414: static inline pte_t pte_mkdirty(pte_t pte)\n  415: {\n  416: \tpte_val(pte) |= _PAGE_MODIFIED;\n  417: \tif (pte_val(pte) & _PAGE_WRITE)\n  418: \t\tpte_val(pte) |= _PAGE_DIRTY;\n  419: \treturn pte;\n  420: }"
+    },
+    {
+      "packet_id": "B053",
+      "rev": "07b4377bdbe7",
+      "engine": "P1",
+      "check": "资源状态失配",
+      "file": "mm/vmscan.c",
+      "line": 3365,
+      "func": "get_pte_pfn",
+      "arch": "",
+      "sig": "pte_pfn|pte",
+      "resource": "页表项 `pte`（交给 pte_pfn()）",
+      "prop": "调用 pte_pfn() 时该项是 present 项（pte_pfn 只对 present 项有定义）",
+      "path_outcome": "未找到保护",
+      "per_build_summary": [
+        {
+          "build": "riscv",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "x86_64",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "plain/dp_r",
+            "plain/dp_w",
+            "plain/dexcl",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "sd/dp_r",
+            "sd/dp_w",
+            "sd/dexcl",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w",
+            "ex/dp_r",
+            "ex/dp_w",
+            "ex/dexcl"
+          ]
+        },
+        {
+          "build": "arm64",
+          "verdict": "未知",
+          "bad": null
+        },
+        {
+          "build": "arm",
+          "verdict": "实证",
+          "bad": [
+            "plain/mig_r",
+            "plain/mig_re",
+            "plain/mig_w",
+            "sd/mig_r",
+            "sd/mig_re",
+            "sd/mig_w",
+            "ex/mig_r",
+            "ex/mig_re",
+            "ex/mig_w"
+          ]
+        },
+        {
+          "build": "powerpc",
+          "verdict": "实证",
+          "bad": []
+        }
+      ],
+      "snippet": " 3347: \t\tif (end && end <= args->vma->vm_start)\n 3348: \t\t\treturn false;\n 3349: \n 3350: \t\tif (should_skip_vma(args->vma->vm_start, args->vma->vm_end, args))\n 3351: \t\t\tcontinue;\n 3352: \n 3353: \t\t*vm_start = max(start, args->vma->vm_start);\n 3354: \t\t*vm_end = min(end - 1, args->vma->vm_end - 1) + 1;\n 3355: \n 3356: \t\treturn true;\n 3357: \t}\n 3358: \n 3359: \treturn false;\n 3360: }\n 3361: \n 3362: static unsigned long get_pte_pfn(pte_t pte, struct vm_area_struct *vma, unsigned long addr,\n 3363: \t\t\t\t struct pglist_data *pgdat)\n 3364: {\n 3365: \tunsigned long pfn = pte_pfn(pte);\n 3366: \n 3367: \tVM_WARN_ON_ONCE(addr < vma->vm_start || addr >= vma->vm_end);\n 3368: \n 3369: \tif (!pte_present(pte) || is_zero_pfn(pfn))\n 3370: \t\treturn -1;\n 3371: \n 3372: \tif (WARN_ON_ONCE(pte_special(pte)))\n 3373: \t\treturn -1;\n 3374: \n 3375: \tif (!pte_young(pte) && !mm_has_notifiers(vma->vm_mm))\n 3376: \t\treturn -1;\n 3377: \n 3378: \tif (WARN_ON_ONCE(!pfn_valid(pfn)))\n 3379: \t\treturn -1;\n 3380: \n 3381: \tif (pfn < pgdat->node_start_pfn || pfn >= pgdat_end_pfn(pgdat))\n 3382: \t\treturn -1;\n 3383: "
+    },
+    {
+      "packet_id": "B054",
+      "rev": "121f9fd1c308",
+      "engine": "ORD",
+      "check": "资源状态失配",
+      "file": "mm/swapfile.c",
+      "line": 1585,
+      "func": "swap_put_entries_cluster",
+      "arch": "",
+      "sig": "SWAPFILE_CLUSTER",
+      "resource": "由页大小派生的阶数/大小 SWAPFILE_CLUSTER",
+      "prop": "在每种“架构 × 页大小”下都不超过页缓存上限 MAX_PAGECACHE_ORDER",
+      "path_outcome": "未知",
+      "per_build_summary": [],
+      "snippet": " 1567: }\n 1568: \n 1569: /**\n 1570:  * swap_put_entries_cluster - Decrease the swap count of slots within one cluster\n 1571:  * @si: The swap device.\n 1572:  * @offset: start offset of slots.\n 1573:  * @nr: number of slots.\n 1574:  * @reclaim_cache: if true, also reclaim the swap cache if slots are freed.\n 1575:  *\n 1576:  * This helper decreases the swap count of a set of slots and tries to\n 1577:  * batch free them. Also reclaims the swap cache if @reclaim_cache is true.\n 1578:  *\n 1579:  * Context: The specified slots must be pinned by existing swap count or swap\n 1580:  * cache reference, so they won't be released until this helper returns.\n 1581:  */\n 1582: static void swap_put_entries_cluster(struct swap_info_struct *si,\n 1583: \t\t\t\t     pgoff_t offset, int nr,\n 1584: \t\t\t\t     bool reclaim_cache)\n 1585: {\n 1586: \tstruct swap_cluster_info *ci;\n 1587: \tunsigned int ci_off, ci_end;\n 1588: \tpgoff_t end = offset + nr;\n 1589: \tbool need_reclaim = false;\n 1590: \tunsigned int nr_reclaimed;\n 1591: \tunsigned long swp_tb;\n 1592: \tint ci_batch = -1;\n 1593: \n 1594: \tci = swap_cluster_lock(si, offset);\n 1595: \tci_off = offset % SWAPFILE_CLUSTER;\n 1596: \tci_end = ci_off + nr;\n 1597: \tdo {\n 1598: \t\tswp_tb = __swap_table_get(ci, ci_off);\n 1599: \t\tif (swp_tb_get_count(swp_tb) == 1) {\n 1600: \t\t\t/* count == 1 and non-cached slots will be batch freed. */\n 1601: \t\t\tif (!swp_tb_is_folio(swp_tb)) {\n 1602: \t\t\t\tif (ci_batch == -1)\n 1603: \t\t\t\t\tci_batch = ci_off;"
+    }
+  ]
+}

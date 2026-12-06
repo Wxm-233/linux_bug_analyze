@@ -7,6 +7,8 @@ Strictly enforces project red lines:
 """
 from collections import Counter
 
+from . import ec_domain as ED
+from . import noise_filter as NF
 from . import postproc as PP
 
 STRONG_RECV_PREDS = frozenset({"谓词为真", "对齐", "范围内", "非空", "非错误指针"})
@@ -31,7 +33,7 @@ def _distinct_modes(row):
     return sorted({e.get("mode") or e.get("build") for e in (row.get("evidence") or []) if e.get("mode") or e.get("build")})
 
 
-def classify_row_tier(row, *, ws_t3_mode="v2"):
+def classify_row_tier(row, *, ws_t3_mode="v2", rank_mode="v2"):
     """Assign a transparent review tier and deterministic intra-tier sort key."""
     no = row["no"]
     eng = row.get("engine") or ""
@@ -62,8 +64,9 @@ def classify_row_tier(row, *, ws_t3_mode="v2"):
         ]
         return "T2a", key, reasons
 
-    if rps:
+    if rps and (ws_t3_mode == "legacy" or path_out != "已证明满足"):
         # Tier 2b: Non-T1, non-WS (or WS non-same-arg) with accepted receiver premises
+        # Note: in v2/v3, rows statically proven satisfied (`已证明满足`) exit T2b to bottom of T3.
         unprot = 1 if path_out == "未找到保护" else 0
         is_ec = 1 if eng == "EC" else 0
         strong_preds = sorted({p["predicate"] for p in strong_any})
@@ -73,7 +76,60 @@ def classify_row_tier(row, *, ws_t3_mode="v2"):
         ]
         return "T2b", key, reasons
 
-    # Tier 3: Remaining candidates (never vetoed or dropped)
+    # Tier 3: Remaining candidates
+    if rank_mode == "v3":
+        # Evidence-driven T3 stratification (Plan 20 Round 2: A3)
+        ws_measured = eng == "WS" and (row.get("各架构的处理") or {}).get("状态") == "有"
+        ec_tier = (row.get("ec_domain") or {}).get("ec_tier")
+        if eng == "EC" and ec_tier is None:
+            # Fallback inference when A3 is evaluated standalone (without A2 annotation)
+            if len(row.get("evidence") or []) == 0:
+                ec_tier = "no_common_consumer"
+            elif row.get("rule_id") in ("EC-TR", "EC-BO", "EC-BM"):
+                ec_tier = "evidenced_contract"
+            elif row.get("rule_id") == "EC-KC":
+                ec_tier = "evidenced_side_effect"
+            else:
+                ec_tier = "arch_encoding_diff_only"
+
+        if path_out == "已证明满足":
+            bucket = 3
+            sub_prio = 0
+            reasons = [f"T3 已证明满足（{eng}，静态路径保护成立）"]
+        elif ws_measured:
+            bucket = 0
+            sub_prio = 0
+            reasons = [f"T3 高证据：实测 WS 候选（窄宽实测未找到保护）"]
+        elif eng == "EC" and ec_tier == "evidenced_contract":
+            bucket = 0
+            sub_prio = 1
+            reasons = [f"T3 高证据：EC 合法域截断或契约方向违反（{row.get('rule_id')}）"]
+        elif path_out == "未找到保护":
+            bucket = 0
+            sub_prio = 2 if eng == "P1" else 3
+            reasons = [f"T3 高证据：{eng} 未找到保护（n_need={n_need}）"]
+        elif eng == "WS":
+            bucket = 1
+            sub_prio = 0
+            reasons = [f"T3 中证据：推断 WS 候选"]
+        elif eng in ("P1", "XV") and path_out == "未知":
+            bucket = 1
+            sub_prio = 1 if eng == "P1" else 2
+            reasons = [f"T3 中证据：{eng} 路径未知（n_need={n_need}）"]
+        elif eng == "EC" and ec_tier == "evidenced_side_effect":
+            bucket = 1
+            sub_prio = 3
+            reasons = [f"T3 中证据：EC 有公共消费者副作用（{row.get('rule_id')}）"]
+        else:
+            bucket = 2
+            sub_prio = {
+                "EC": 0 if ec_tier == "arch_encoding_diff_only" else 1,
+                "ORD": 2, "CTX": 3, "TLB": 4, "WK": 5, "XA": 6, "WT": 7,
+            }.get(eng, 8)
+            reasons = [f"T3 低证据尾部（{eng}，ec_tier={ec_tier or '-'}，路径={path_out or '无'}）"]
+        key = (3, bucket, sub_prio, -n_need, no)
+        return "T3", key, reasons
+
     eng_prio = {"WS": 0, "EC": 1, "P1": 2, "XV": 3, "ORD": 4, "CTX": 5, "TLB": 6, "WK": 7, "XA": 8, "WT": 9}.get(eng, 10)
     if ws_t3_mode == "legacy":
         unprot = 0 if path_out == "未找到保护" else (1 if path_out == "未知" else 2)
@@ -96,12 +152,42 @@ def classify_row_tier(row, *, ws_t3_mode="v2"):
     return "T3", key, reasons
 
 
-def rank_table(table_rows, *, known_bugs=None, ws_t3_mode="v2"):
-    """Build a read-only multi-tier review queue from `table_rows` without mutating any row."""
-    orig_priority = PP.priority_rows(table_rows)
+def rank_table(
+    table_rows,
+    *,
+    known_bugs=None,
+    ws_t3_mode="v2",
+    noise_filter_mode="off",
+    ec_domain_mode="off",
+    ec_index=None,
+    rank_mode="v2",
+):
+    """Build a read-only multi-tier review queue from `table_rows` without mutating any row.
+
+    Defaults (`ws_t3_mode="v2"`, `noise_filter_mode="off"`, `ec_domain_mode="off"`, `rank_mode="v2"`)
+    preserve exact historical compatibility.
+    """
+    orig_priority_all = PP.priority_rows(table_rows)
+    suppressed_entries = []
+    nf_stats = None
+    ed_stats = None
+
+    working = list(table_rows)
+    if noise_filter_mode != "off":
+        working, nf_supp, nf_stats = NF.filter_rows(working, mode=noise_filter_mode, ec_index=ec_index)
+        suppressed_entries.extend(nf_supp)
+
+    if ec_domain_mode != "off":
+        annotated, ed_supp, ed_stats = ED.annotate_ec_rows(working, ec_index=ec_index, mode=ec_domain_mode)
+        ed_supp_nos = {x["no"] for x in ed_supp}
+        working = [r for r in annotated if r.get("no") not in ed_supp_nos]
+        suppressed_entries.extend(ed_supp)
+
+    active_rows = working
+    orig_priority = PP.priority_rows(active_rows)
     items = []
-    for row in table_rows:
-        tier, skey, reasons = classify_row_tier(row, ws_t3_mode=ws_t3_mode)
+    for row in active_rows:
+        tier, skey, reasons = classify_row_tier(row, ws_t3_mode=ws_t3_mode, rank_mode=rank_mode)
         rps = recv_properties(row)
         items.append({
             "_key": skey,
@@ -161,7 +247,7 @@ def rank_table(table_rows, *, known_bugs=None, ws_t3_mode="v2"):
             "rows": rows_eval,
         }
 
-    return {
+    out = {
         "total_rows": len(ranked),
         "t1_matches_orig_priority_rows": t1_nos == orig_priority,
         "tier_counts": dict(Counter(x["tier"] for x in ranked)),
@@ -172,6 +258,18 @@ def rank_table(table_rows, *, known_bugs=None, ws_t3_mode="v2"):
         "known_bugs_eval": bug_eval,
         "ranked": ranked,
     }
+    if noise_filter_mode != "off":
+        out["noise_filter"] = {
+            **nf_stats,
+            "t1_preserved_exact": t1_nos == orig_priority_all,
+        }
+    if ec_domain_mode != "off":
+        out["ec_domain"] = ed_stats
+    if noise_filter_mode != "off" or ec_domain_mode != "off":
+        out["suppressed_noise"] = suppressed_entries
+    if rank_mode != "v2":
+        out["rank_mode"] = rank_mode
+    return out
 
 
 BASELINE_ENG_ORDER = {

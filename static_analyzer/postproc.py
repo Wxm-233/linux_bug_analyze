@@ -1081,11 +1081,166 @@ def _atom_call(atom):
     return m.group(1), (_norm_expr(args[0]) if args else "")
 
 
-def _judge_pt(conds, al, need):
+_SWAP_CTOR_RE = re.compile(r"^(?:swp_entry_to_(?:pte|pmd|pud)|softleaf_to_(?:pte|pmd))\s*\((.*)\)$")
+_SWAP_MOD_RE = re.compile(r"^(?:pte|pmd|pud)_swp_(?:mk|clear)[A-Za-z0-9_]*\s*\((.*)\)$")
+_PRESENT_MOD_RE = re.compile(
+    r"^(?:pte|pmd|pud)_(?:mkwrite(?:_novma|_shstk)?|mkyoung|mkdirty|mkclean|mkold|wrprotect|mkspecial|"
+    r"mkuffd(?:_wp)?|clear_uffd(?:_wp)?|mksoft_dirty|clear_soft_dirty)\s*\((.*)\)$"
+)
+_NULL_LITERALS = frozenset({"NULL", "0", "(void*)0", "(pte_t*)0", "(pmd_t*)0", "(pud_t*)0"})
+
+
+def _norm_expr_v2(x):
+    """Canonicalize C expressions including `*(&x) -> x` and `(&x)->f -> x.f`."""
+    x = _norm_expr(x)
+    for _ in range(6):
+        prev = x
+        # (&obj)->field  ->  obj.field
+        x = re.sub(r"\(&([A-Za-z_][\w\.\->]*)\)->", r"\1.", x)
+        # *(&obj)  ->  obj
+        x = re.sub(r"\*\(&([A-Za-z_][\w\.\->]*)\)", r"\1", x)
+        # *&obj  ->  obj
+        if x.startswith("*&"):
+            x = x[2:]
+        x = _norm_expr(x)
+        if x == prev:
+            break
+    return x
+
+
+def _split_indexed_deref(v):
+    """If `v` is `*base+idx`, `*(base+idx)`, or `base[idx]`, return `(base, idx)` else `(None, None)`."""
+    m = re.fullmatch(r"\*\(?([A-Za-z_][\w\.\->]*)\+([A-Za-z_]\w*)\)?", v)
+    if m:
+        return m.group(1), m.group(2)
+    m = re.fullmatch(r"([A-Za-z_][\w\.\->]*)\[([A-Za-z_]\w*)\]", v)
+    if m:
+        return m.group(1), m.group(2)
+    return None, None
+
+
+def _pt_aliases_v2(body, u, v):
+    v = _norm_expr_v2(v)
+    al = {v}
+    base_ptr, idx_var = _split_indexed_deref(v)
+    if base_ptr is not None:
+        al.add(f"{base_ptr}[{idx_var}]")
+        al.add(f"*({base_ptr}+{idx_var})")
+        al.add(f"*{base_ptr}+{idx_var}")
+    ptr = v[1:] if (v.startswith("*") and base_ptr is None) else None
+    asg = list(re.finditer(r"([A-Za-z_][\w\.\->]*)\s*=(?!=)\s*([^;]+);", body[:u]))
+    last_v = max([i for i, m in enumerate(asg) if _norm_expr_v2(m.group(1)) == v], default=None)
+    for i, m in enumerate(asg):
+        lhs, rhs = _norm_expr_v2(m.group(1)), _norm_expr_v2(m.group(2))
+        if lhs == v and i != last_v:
+            continue
+        mm = re.fullmatch(r"(?:ptep_get|pmdp_get|pudp_get|ptep_get_lockless|pmdp_get_lockless|READ_ONCE)\((.*)\)", rhs)
+        src = None
+        if mm:
+            a = _norm_expr_v2(mm.group(1))
+            src = a[1:] if a.startswith("*") else a
+        elif rhs.startswith("*"):
+            src = rhs[1:]
+        if src is not None and ptr is not None and _norm_expr_v2(src) == ptr:
+            al.add(lhs)
+        if base_ptr is not None:
+            if (src is not None and _norm_expr_v2(src) in (f"{base_ptr}+{idx_var}", f"{base_ptr}[{idx_var}]")) or rhs == f"{base_ptr}[{idx_var}]":
+                al.add(lhs)
+        if lhs == v and src is not None:
+            al.add("*" + _norm_expr_v2(src))
+    if ptr is not None:
+        al.add("*" + ptr)
+    return al
+
+
+def _alias_root_names(al):
+    """Collect all variable identifier roots referenced in alias set `al` (including subscript indices)."""
+    names = set()
+    for a in al:
+        base_ptr, idx_var = _split_indexed_deref(a)
+        if base_ptr is not None:
+            m1 = re.match(r"([A-Za-z_]\w*)", base_ptr)
+            if m1:
+                names.add(m1.group(1))
+            if idx_var and re.fullmatch(r"[A-Za-z_]\w*", idx_var):
+                names.add(idx_var)
+        else:
+            m = re.match(r"\*?([A-Za-z_]\w*)", a)
+            if m:
+                names.add(m.group(1))
+    return names
+
+
+def _judge_swap_ctor(body, u, al):
+    """Prove `need == 'swap'` via dominating swap-entry constructor assignment before `u`."""
+    iv = TU.brace_intervals(body)
+    upath = TU.block_path(iv, u)
+    proven = {}
+    for m in re.finditer(r"(?<![\w>.*])([A-Za-z_][\w\.\->]*)\s*=(?!=)\s*([^;]+);", body[:u]):
+        lhs = _norm_expr_v2(m.group(1))
+        if lhs not in al:
+            continue
+        rhs_raw = m.group(2).strip()
+        rhs = _norm_expr_v2(rhs_raw)
+        dom = TU.block_path(iv, m.start()) <= upath
+        mc = _SWAP_CTOR_RE.match(rhs)
+        if dom and mc:
+            inner = mc.group(1).strip()
+            # Reject trivial zero/empty swap entry construction
+            if inner not in ("0", "swp_entry(0,0)", "(swp_entry_t){0}"):
+                proven[lhs] = f"构造后条件: {lhs} = {rhs_raw[:80]}"
+            else:
+                proven.pop(lhs, None)
+            continue
+        mm = _SWAP_MOD_RE.match(rhs)
+        if mm and lhs in proven:
+            first_arg = _norm_expr_v2(TU.split_top(mm.group(1))[0]) if mm.group(1).strip() else ""
+            if first_arg == lhs:
+                continue
+        # Any other assignment (even in a sub-branch) conservatively invalidates proof
+        proven.pop(lhs, None)
+    if proven:
+        k = sorted(proven)[0]
+        return True, proven[k]
+    return False, None
+
+
+def _has_nonnull_guard(conds, param):
+    """Check whether `conds` contains a dominating non-NULL guard on pointer parameter `param`."""
+    for c, holds, _off, _kind in conds:
+        for atom, pos in _literals(c, not holds):
+            a = _norm_expr_v2(atom)
+            if pos and a in (param, f"{param}!=NULL", f"NULL!={param}", f"{param}!=0", f"0!={param}"):
+                return True
+            if (not pos) and a in (f"{param}==NULL", f"NULL=={param}", f"{param}==0", f"0=={param}"):
+                return True
+    return False
+
+
+def _pointee_mods_preserve(body, u, param, need):
+    """Check whether all `*param = ...;` writes before `u` preserve `need` (present/swap)."""
+    if need not in ("present", "swap"):
+        return False
+    pat = re.compile(r"\*\s*" + re.escape(param) + r"\s*=(?!=)\s*([^;]+);")
+    mod_re = _PRESENT_MOD_RE if need == "present" else _SWAP_MOD_RE
+    for m in pat.finditer(body[:u]):
+        rhs = _norm_expr_v2(m.group(1))
+        mm = mod_re.match(rhs)
+        if not mm:
+            return False
+        first_arg = _norm_expr_v2(TU.split_top(mm.group(1))[0]) if mm.group(1).strip() else ""
+        if first_arg != f"*{param}":
+            return False
+    return True
+
+
+def _judge_pt(conds, al, need, *, body=None, u=None, path_mode="legacy"):
     lits, related = set(), []
     for c, holds, _off, kind in conds:
         for atom, pos in _literals(c, not holds):
             fn, arg = _atom_call(atom)
+            if path_mode == "v2" and arg:
+                arg = _norm_expr_v2(arg)
             if fn and arg in al:
                 related.append((kind, c.strip()[:120], holds))
                 lits.add((fn, arg, pos))
@@ -1099,6 +1254,10 @@ def _judge_pt(conds, al, need):
             for arg in sorted(al):
                 if (f"{lvl}_present", arg, False) in lits and (f"{lvl}_none", arg, False) in lits:
                     return True, related, f"!{lvl}_present && !{lvl}_none ({arg})"
+        if path_mode == "v2" and body is not None and u is not None:
+            ctor_ok, ctor_why = _judge_swap_ctor(body, u, al)
+            if ctor_ok:
+                return True, related, ctor_why
     return False, related, None
 
 
@@ -1140,8 +1299,11 @@ def _judge_ord(conds, body, u, v):
 
 class PathChecker:
     """Per-source-tree path guard checker (no global caches or git grep dependency)."""
-    def __init__(self, src_root):
+    def __init__(self, src_root, *, path_mode="legacy"):
+        if path_mode not in ("legacy", "v2"):
+            raise ValueError(f"Unsupported path_mode: {path_mode!r}")
         self.src_root = Path(src_root)
+        self.path_mode = path_mode
         self._parsed = {}
         self._callers = {}
 
@@ -1202,7 +1364,9 @@ class PathChecker:
         self._callers[key] = (calls, taken)
         return calls, taken
 
-    def check(self, rel, fname, f, P, u, v, need, depth=0, seen=()):
+    def check(self, rel, fname, f, P, u, v, need, depth=0, seen=(), require_nonnull=False):
+        if self.path_mode == "v2":
+            return self._check_v2(rel, fname, f, P, u, v, need, depth=depth, seen=seen, require_nonnull=require_nonnull)
         body = f["body"]
         conds = _guards(body, u)
         if need != "ord":
@@ -1269,6 +1433,206 @@ class PathChecker:
         v_ = worst["verdict"] if not related else "守卫不充分"
         return {"verdict": v_, "why": None, "trail": [here] + worst["trail"][:6], "callers": len(results), "callers_ok": len(results) - len(bad)}
 
+    def _check_v2(self, rel, fname, f, P, u, v, need, depth=0, seen=(), require_nonnull=False):
+        """Sound v2 path guard checker (Plan 20 Round 1: P1-P6)."""
+        body = f["body"]
+        v = _norm_expr_v2(v) if need != "ord" else v
+        conds = _guards(body, u)
+        al = _pt_aliases_v2(body, u, v) if need != "ord" else set()
+        if need != "ord":
+            names = _alias_root_names(al)
+            conds = [
+                c for c in conds
+                if not any(
+                    re.search(r"(?<![\w>.*])" + re.escape(n) + r"\s*(?:=(?!=)|\+\+|--|\+=|-=)", body[c[2]:u])
+                    for n in names
+                )
+            ]
+        if need == "ord":
+            ok, related, why = _judge_ord(conds, body, u, v)
+        else:
+            ok, related, why = _judge_pt(conds, al, need, body=body, u=u, path_mode="v2")
+        here = {"func": fname, "file": rel, "depth": depth, "related": related[:6]}
+        if ok:
+            return {
+                "verdict": "充分保护（本函数）" if depth == 0 else f"充分保护（调用方 {depth} 层）",
+                "why": why,
+                "trail": [here],
+                "search_complete": True,
+                "skipped_callers": 0,
+                "unreachable_null_callers": 0,
+            }
+
+        # Resolve traceable parameter
+        base_ptr, _idx_var = _split_indexed_deref(v)
+        base = base_ptr if base_ptr is not None else v.lstrip("*")
+        pmatch = re.match(r"([A-Za-z_]\w*)", base)
+        param = pmatch.group(1) if pmatch else None
+
+        def _param_upable(cand_v, cand_p):
+            if cand_p not in f["params"]:
+                return False
+            # Pointer or value variable itself reassigned?
+            if re.search(r"(?<![\w>.*])" + re.escape(cand_p) + r"\s*(?:=(?!=)|\+\+|--|\+=|-=)", body[:u]):
+                return False
+            # If dereferencing `*cand_p`, ensure any `*cand_p = ...` write preserves `need`
+            if cand_v == f"*{cand_p}" and re.search(r"\*\s*" + re.escape(cand_p) + r"\s*=(?!=)", body[:u]):
+                return _pointee_mods_preserve(body, u, cand_p, need)
+            return True
+
+        if need != "ord" and not _param_upable(v, param):
+            for a in sorted(al):
+                a_base, _ = _split_indexed_deref(a)
+                m2 = re.match(r"\*?([A-Za-z_]\w*)", a_base or a)
+                if m2 and _param_upable(a, m2.group(1)):
+                    v, param = a, m2.group(1)
+                    break
+
+        upable = (need == "ord") or _param_upable(v, param)
+        if not upable:
+            # Local origin (value not from an unmodified parameter) with no local guard -> genuine local unprotected path
+            verdict = "守卫不充分" if related else "无保护"
+            return {
+                "verdict": verdict,
+                "why": None,
+                "trail": [here],
+                "stop": "值不来自形参",
+                "search_complete": True,
+                "skipped_callers": 0,
+                "unreachable_null_callers": 0,
+            }
+        if depth >= 3 or (fname, rel) in seen:
+            # P6: search stopped while still traceable to parameter -> UNKNOWN, never "无保护"
+            verdict = "守卫不充分" if related else "说不清"
+            return {
+                "verdict": verdict,
+                "why": None,
+                "trail": [here],
+                "stop": "深度上限" if depth >= 3 else "递归",
+                "search_complete": False,
+                "skipped_callers": 0,
+                "unreachable_null_callers": 0,
+            }
+
+        is_static = bool(re.search(r"\bstatic\b", P["t"][max(0, f["boff"] - 400):f["boff"]].split(";")[-1].split("}")[-1]))
+        calls, taken = self.callers_of(fname, rel, is_static)
+        if taken or not calls:
+            verdict = "守卫不充分" if related else "说不清"
+            return {
+                "verdict": verdict,
+                "why": None,
+                "trail": [here],
+                "stop": "作为回调被取地址" if taken else "找不到调用处",
+                "search_complete": False,
+                "skipped_callers": 0,
+                "unreachable_null_callers": 0,
+            }
+
+        # P4: Check whether `param` is guarded non-NULL on this path (or inherited from callee)
+        deref_param = (need != "ord" and param is not None and (v.startswith(f"*{param}") or f"{param}->" in v))
+        nonnull_guarded = deref_param and (require_nonnull or _has_nonnull_guard(conds, param))
+
+        results = []
+        skipped_callers = 0
+        unreachable_null_callers = 0
+        for crel, cname, cln, coff in calls:
+            CP, cf = self.func_at(crel, cname, cln)
+            if cf is None:
+                skipped_callers += 1
+                continue
+            if need == "ord":
+                v2 = v
+                arg_clean = None
+            else:
+                try:
+                    open_p = cf["body"].index("(", coff)
+                except ValueError:
+                    skipped_callers += 1
+                    continue
+                close_p = TU.match_paren(cf["body"], open_p)
+                if close_p < 0:
+                    skipped_callers += 1
+                    continue
+                args = TU.split_top(cf["body"][open_p + 1:close_p])
+                idx = f["params"].index(param)
+                if idx >= len(args):
+                    skipped_callers += 1
+                    continue
+                arg_clean = _norm_expr_v2(args[idx])
+                if nonnull_guarded and arg_clean in _NULL_LITERALS:
+                    unreachable_null_callers += 1
+                    continue
+                v2 = re.sub(
+                    r"(?<![\w>.])" + re.escape(param) + r"\b",
+                    lambda _m: "(" + args[idx] + ")",
+                    v,
+                    count=1,
+                )
+                v2 = _norm_expr_v2(v2)
+            # Propagate nonnull_guarded only when caller passes a simple identifier straight through
+            prop_nonnull = bool(nonnull_guarded and arg_clean and re.fullmatch(r"[A-Za-z_]\w*", arg_clean))
+            results.append(
+                self._check_v2(crel, cname, cf, CP, coff, v2, need, depth + 1, seen + ((fname, rel),), require_nonnull=prop_nonnull)
+            )
+
+        if not results:
+            stop_msg = "部分调用处无法解析" if skipped_callers else "调用处无法解析"
+            return {
+                "verdict": "守卫不充分" if related else "说不清",
+                "why": None,
+                "trail": [here],
+                "stop": stop_msg,
+                "search_complete": False,
+                "skipped_callers": skipped_callers,
+                "unreachable_null_callers": unreachable_null_callers,
+            }
+
+        total_skipped = skipped_callers + sum(r.get("skipped_callers", 0) for r in results)
+        total_unreach = unreachable_null_callers + sum(r.get("unreachable_null_callers", 0) for r in results)
+        all_complete = (skipped_callers == 0) and all(r.get("search_complete", True) for r in results)
+
+        if all(r["verdict"].startswith("充分保护") for r in results):
+            if total_skipped > 0:
+                # P6: NEVER claim full protection if any call site was skipped
+                return {
+                    "verdict": "守卫不充分" if related else "说不清",
+                    "why": None,
+                    "trail": [here] + [t for r in results for t in r["trail"]][:6],
+                    "stop": "部分调用处无法解析",
+                    "callers": len(results),
+                    "callers_ok": len(results),
+                    "search_complete": False,
+                    "skipped_callers": total_skipped,
+                    "unreachable_null_callers": total_unreach,
+                }
+            k = max(int(re.search(r"(\d+)", r["verdict"]).group(1)) if "调用方" in r["verdict"] else depth + 1 for r in results)
+            return {
+                "verdict": f"充分保护（调用方 {k} 层）",
+                "why": [r.get("why") for r in results][:4],
+                "trail": [here] + [t for r in results for t in r["trail"]][:8],
+                "callers": len(results),
+                "callers_ok": len(results),
+                "search_complete": all_complete,
+                "skipped_callers": 0,
+                "unreachable_null_callers": total_unreach,
+            }
+
+        bad = [r for r in results if not r["verdict"].startswith("充分保护")]
+        order = ["守卫不充分", "无保护", "说不清"]
+        worst = sorted(bad, key=lambda r: order.index(r["verdict"]) if r["verdict"] in order else 9)[0]
+        v_ = worst["verdict"] if not related else "守卫不充分"
+        return {
+            "verdict": v_,
+            "why": None,
+            "trail": [here] + worst["trail"][:6],
+            "stop": worst.get("stop"),
+            "callers": len(results),
+            "callers_ok": len(results) - len(bad),
+            "search_complete": all_complete,
+            "skipped_callers": total_skipped,
+            "unreachable_null_callers": total_unreach,
+        }
+
     def run_row(self, r):
         P, f = self.func_at(r["file"], r["func"], r["line"])
         if f is None:
@@ -1291,7 +1655,10 @@ class PathChecker:
             if not offs:
                 per.append({"token": token, "verdict": "说不清", "stop": "使用点没找到"})
                 continue
-            v = _norm_expr(val.replace("+i", "")) if (need != "ord" and val.endswith("+i")) else val
+            if self.path_mode == "v2":
+                v = _norm_expr_v2(val) if need != "ord" else val
+            else:
+                v = _norm_expr(val.replace("+i", "")) if (need != "ord" and val.endswith("+i")) else val
             res = self.check(r["file"], r["func"], f, P, offs[0], v, need)
             per.append(dict(res, token=token, need=need, value=v, use_line=line))
         order = ["无保护", "守卫不充分", "说不清", "充分保护（本函数）"]
@@ -1302,11 +1669,19 @@ class PathChecker:
         }
 
 
-def pathall_apply(rows, cards, src_root):
-    pc = PathChecker(src_root)
+def pathall_apply(rows, cards, src_root, *, path_mode="legacy"):
+    pc = PathChecker(src_root, path_mode=path_mode)
     todo = [r for r in rows if r["engine"] in ("P1", "XV")]
     verdicts = {r["no"]: pc.run_row(r) for r in todo}
     new_rows, new_cards = [], {}
+    per_keys = ("token", "need", "value", "verdict", "stop", "why")
+    if path_mode == "v2":
+        per_keys = per_keys + ("search_complete", "skipped_callers", "unreachable_null_callers")
+    rules_label = (
+        "pathchk_v2（Plan 20 R1：跨调用规范化/下标等价/交换构造后条件/NULL不可达/健全停止原因，层数 3）"
+        if path_mode == "v2"
+        else "pathchk_20261129（规则未改，层数 3）"
+    )
     for r in rows:
         if r["no"] in verdicts:
             n = copy.deepcopy(r)
@@ -1317,11 +1692,11 @@ def pathall_apply(rows, cards, src_root):
                 check={
                     "verdict": v["verdict"],
                     "per": [
-                        {k: p.get(k) for k in ("token", "need", "value", "verdict", "stop", "why")}
+                        {k: p.get(k) for k in per_keys}
                         | {"trail": [[x["func"], x["file"], x["depth"]] for x in p.get("trail", [])][:8]}
                         for p in v.get("per", [])
                     ],
-                    "rules": "pathchk_20261129（规则未改，层数 3）",
+                    "rules": rules_label,
                 },
             )
             new_rows.append(n)

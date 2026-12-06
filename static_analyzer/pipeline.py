@@ -13,7 +13,9 @@ import sys
 from pathlib import Path
 
 from . import anyver_recv as AR
+from . import ec_domain as ED
 from . import go_checker as GC
+from . import noise_filter as NF
 from . import postproc as PP
 from . import ranker as RK
 from . import recv_candidates as RC
@@ -78,6 +80,11 @@ def run_pipeline(
     jobs=16,
     compat_notes=False,
     ws_t3_mode="v2",
+    noise_filter_mode="off",
+    path_mode="legacy",
+    ec_domain_mode="off",
+    ec_archive_dir=None,
+    rank_mode="v2",
 ):
     """Run the unified static_analyzer post-boundary pipeline end-to-end."""
     out_dir = Path(out_dir)
@@ -110,7 +117,7 @@ def run_pipeline(
         enc = enc_data["enc"] if "enc" in enc_data else enc_data
         r_of, c_of, _ch, _dl = PP.outfix_apply(tbl_ws["rows"], cards_ws, src_root, proof_rows=proof_rows)
         r_pb, c_pb = PP.perbuild_apply(r_of, c_of, enc)
-        r_pa, c_pa, _vd = PP.pathall_apply(r_pb, c_pb, src_root)
+        r_pa, c_pa, _vd = PP.pathall_apply(r_pb, c_pb, src_root, path_mode=path_mode)
         tbl_pp = dict(tbl_ws, rows=r_pa)
         cards_pp = c_pa
     else:
@@ -154,9 +161,32 @@ def run_pipeline(
         note_suffix=recv_note,
     )
 
-    # ---- Step 4: Non-destructive 4-tier ranker
-    ranked = RK.rank_table(tbl_final["rows"], known_bugs=known_bugs, ws_t3_mode=ws_t3_mode)
+    # ---- Step 4: Non-destructive 4-tier ranker (with optional auditable noise & EC domain filter)
+    ec_index = ED.load_ec_archive_index(ec_archive_dir, rev=rev) if ec_archive_dir else None
+    ranked = RK.rank_table(
+        tbl_final["rows"],
+        known_bugs=known_bugs,
+        ws_t3_mode=ws_t3_mode,
+        noise_filter_mode=noise_filter_mode,
+        ec_domain_mode=ec_domain_mode,
+        ec_index=ec_index,
+        rank_mode=rank_mode,
+    )
     TU.jdump(ranked, out_dir / "ranked_queue.json")
+    noise_filter_summary = None
+    if noise_filter_mode != "off" or ec_domain_mode != "off":
+        noise_filter_summary = {
+            "noise_filter": ranked.get("noise_filter"),
+            "ec_domain": ranked.get("ec_domain"),
+            "total_suppressed": len(ranked.get("suppressed_noise", [])),
+        }
+        TU.jdump(
+            {
+                "summary": noise_filter_summary,
+                "suppressed_noise": ranked.get("suppressed_noise", []),
+            },
+            out_dir / "suppressed_noise.json",
+        )
 
     # ---- Step 5: Optional C1/C2 sidecar new candidates
     sidecar_summary = None
@@ -185,7 +215,13 @@ def run_pipeline(
     # ---- Step 6: Optional Go dynamic checker exporter (post-pipeline, zero impact on table)
     go_checkers_summary = None
     if emit_go_checkers:
-        gc_res = GC.generate_go_package(tbl_final, out_dir / "go_checkers")
+        gc_res = GC.generate_go_package(
+            tbl_final,
+            out_dir / "go_checkers",
+            noise_filter_mode=noise_filter_mode,
+            ec_domain_mode=ec_domain_mode,
+            ec_index=ec_index,
+        )
         go_checkers_summary = gc_res["summary"]
 
     manifest = {
@@ -212,6 +248,11 @@ def run_pipeline(
         },
         "sidecar_summary": sidecar_summary,
         "go_checkers_summary": go_checkers_summary,
+        "noise_filter_mode": noise_filter_mode,
+        "noise_filter_summary": noise_filter_summary,
+        "path_mode": path_mode,
+        "ec_domain_mode": ec_domain_mode,
+        "rank_mode": rank_mode,
     }
     TU.jdump(manifest, out_dir / "pipeline_manifest.json")
     return tbl_final, manifest
@@ -246,6 +287,11 @@ def main(argv=None):
     ap.add_argument("--emit-sidecar-candidates", action="store_true")
     ap.add_argument("--emit-go-checkers", action="store_true")
     ap.add_argument("--ws-t3-mode", choices=("v2", "legacy"), default="v2")
+    ap.add_argument("--noise-filter", choices=("off", "v1"), default="v1")
+    ap.add_argument("--path-mode", choices=("legacy", "v2"), default="v2")
+    ap.add_argument("--ec-domain", choices=("off", "v1"), default="v1")
+    ap.add_argument("--ec-archive-dir", default=None)
+    ap.add_argument("--rank-mode", choices=("v2", "v3"), default="v3")
     ap.add_argument("--jobs", type=int, default=16)
     args = ap.parse_args(argv)
     sys.setrecursionlimit(20000)
@@ -277,6 +323,11 @@ def main(argv=None):
         emit_sidecar_candidates=args.emit_sidecar_candidates,
         emit_go_checkers=args.emit_go_checkers,
         ws_t3_mode=args.ws_t3_mode,
+        noise_filter_mode=args.noise_filter,
+        path_mode=args.path_mode,
+        ec_domain_mode=args.ec_domain,
+        ec_archive_dir=args.ec_archive_dir,
+        rank_mode=args.rank_mode,
         jobs=args.jobs,
     )
     print(
