@@ -19,10 +19,12 @@ def is_retryable_error(error: Exception) -> bool:
     status = getattr(error, "status_code", None)
     if status is not None:
         return status in (408, 409, 429) or 500 <= status < 600
+    if isinstance(error, (TimeoutError, ConnectionError)):
+        return True
     text = str(error).lower()
     return any(
         token in text
-        for token in ("429", "rate limit", "timeout", "connection", "http 5")
+        for token in ("429", "rate limit", "timeout", "timed out", "connection", "http 5", "eof", "temporarily")
     )
 
 

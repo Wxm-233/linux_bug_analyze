@@ -2,8 +2,8 @@
 import json
 import re
 
-from .fast_screening import SharedBudget, digest, save
-from .git_repository import truncate_diff
+from .fast_screening import DISABLE_THINKING_EXTRA, SharedBudget, digest, save
+from .git_repository import truncate_diff, truncate_text_lines
 from .screen_protocol import evidence_lines
 
 
@@ -30,9 +30,9 @@ class ReadingSummarizer:
 
     def material(self, commit):
         diff, truncated = truncate_diff(commit.diff, self.diff_chars)
-        body = commit.body[:6000]
-        files = '\n'.join(commit.files)[:4000]
-        limited = truncated or commit.diff_truncated or len(commit.body) > 6000 or len('\n'.join(commit.files)) > 4000
+        body, body_truncated = truncate_text_lines(commit.body, 6000)
+        files, files_truncated = truncate_text_lines('\n'.join(commit.files), 4000, head_ratio=0.8)
+        limited = truncated or commit.diff_truncated or body_truncated or files_truncated
         text = f'hash: {commit.hash}\nsubject: {commit.subject}\nbody:\n{body}\nfiles:\n{files}\nmaterial_truncated: {limited}\ndiff:\n{diff}'
         lines = evidence_lines(text)
         fingerprint = digest(dict(version=1, system=SYSTEM, task=TASK, material=text,
@@ -89,7 +89,7 @@ class ReadingSummarizer:
         try:
             response = client_factory().chat.completions.create(model=self.model,
                 messages=[{'role':'system','content':SYSTEM},{'role':'user','content':prompt}],
-                max_tokens=self.max_tokens, timeout=120, extra_body={'thinking':{'type':'disabled'}})
+                max_tokens=self.max_tokens, timeout=120, extra_body=DISABLE_THINKING_EXTRA)
             total = getattr(getattr(response, 'usage', None), 'total_tokens', None)
             choices = getattr(response, 'choices', None)
             if not choices:

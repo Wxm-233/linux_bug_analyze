@@ -373,3 +373,33 @@ class ReviewWebTests(TestCase):
         self.assertFalse(preview['validation_complete'])
         self.assertIn('尚未完成', preview['warning'])
         self.assertNotIn('hashes', preview)
+
+
+@skipUnless(find_spec('asreview'), 'optional review dependencies')
+class ReviewHeadlessCliTests(TestCase):
+    def test_headless_cli_runs_without_browser_server(self):
+        from linux_bug_analyze.review_cli import main as review_main
+        with TemporaryDirectory() as d:
+            root = Path(d)
+            repo = root / 'linux'
+            repo.mkdir()
+            _git('init', cwd=repo)
+            _git('config', 'user.email', 'tests@example.test', cwd=repo)
+            _git('config', 'user.name', 'Tests', cwd=repo)
+            h0 = _commit(repo, 'kernel/fork.c', 'u64 clone_flags;\n', 'arm64 memory ordering fix')
+            h1 = _commit(repo, 'arch/x86/doc.c', 'typo\n', 'x86 typo cleanup')
+            h2 = _commit(repo, 'mm/page.c', 'PAGE_SIZE;\n', 'riscv PAGE_SIZE mismatch')
+            cfg = root / 'settings.toml'
+            cfg.write_text(
+                f'linux_dir = "{repo.as_posix()}"\n'
+                '[commit_source]\nsince = "2000-01-01"\nuntil = "2035-01-01"\n'
+                '[review]\noutput_dir = "work"\ntraining_target = 2\nvalidation_size = 1\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(review_main(['--settings', str(cfg), '--prepare']), 0)
+            self.assertEqual(review_main(['--settings', str(cfg), '--label', h0, '--role', 'train', '--decision', 'related', '--note', 'ok']), 0)
+            self.assertEqual(review_main(['--settings', str(cfg), '--label', h1, '--role', 'train', '--decision', 'unrelated', '--note', 'no']), 0)
+            self.assertEqual(review_main(['--settings', str(cfg), '--freeze']), 0)
+            self.assertEqual(review_main(['--settings', str(cfg), '--label', h2, '--role', 'validation', '--decision', 'related']), 0)
+            self.assertEqual(review_main(['--settings', str(cfg), '--select', '0.0']), 0)
+            self.assertEqual(review_main(['--settings', str(cfg), '--no-browser']), 0)

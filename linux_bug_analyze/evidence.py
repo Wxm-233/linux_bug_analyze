@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from .cve_source import read_cve_records
-from .git_repository import GitRepository
+from .git_repository import GitRepository, truncate_diff, truncate_text_lines
 from .models import CommitInfo
 from .public_inbox import iter_inbox_messages
 
@@ -188,7 +188,7 @@ class EvidenceCollector:
                     )
 
     def _add(self, commit_hash: str, label: str, content: str) -> None:
-        clipped = content.strip()[: self.max_chars_per_source]
+        clipped, _ = truncate_text_lines(content.strip(), self.max_chars_per_source)
         if clipped:
             self._automatic.setdefault(commit_hash, []).append((label, clipped))
 
@@ -198,15 +198,21 @@ class EvidenceCollector:
         sections: list[tuple[str, str]] = []
         for fixes_hash in dict.fromkeys(FIXES_RE.findall(commit.body)):
             try:
-                fixed = self.repository.get_commit(fixes_hash, self.max_chars_per_source)
+                fixed = self.repository.get_commit(fixes_hash, 0)
             except Exception as exc:
                 sections.append(("Fixes 引入提交", f"{fixes_hash} 无法读取：{exc}"))
                 continue
             files = "\n".join(fixed.files) or "（无）"
+            fixed_body, _ = truncate_text_lines(fixed.body or "（无）", min(4000, self.max_chars_per_source))
+            fixed_diff, _ = truncate_diff(
+                fixed.diff,
+                self.max_chars_per_source,
+                focus_files=commit.files,
+            )
             content = (
                 f"哈希：{fixed.hash}\n标题：{fixed.subject}\n"
-                f"提交说明：\n{fixed.body or '（无）'}\n"
-                f"变更文件：\n{files}\n代码差异：\n{fixed.diff or '（无）'}"
+                f"提交说明：\n{fixed_body}\n"
+                f"变更文件：\n{files}\n代码差异：\n{fixed_diff or '（无）'}"
             )
             sections.append(("Fixes 引入提交", content))
         return sections
@@ -234,7 +240,7 @@ class EvidenceCollector:
             remaining = self.max_total_chars - used
             if remaining <= 0:
                 break
-            block = block[:remaining]
+            block, _ = truncate_text_lines(block, remaining)
             rendered.append(block)
             used += len(block)
         return "\n\n".join(rendered)

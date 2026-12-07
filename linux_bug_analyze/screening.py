@@ -121,7 +121,7 @@ class ScreenRunner:
                 response = self.client.chat.completions.create(model=self.model,
                     messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
                     max_tokens=self.max_tokens, timeout=120,
-                    extra_body={"thinking": {"type": "disabled"}})
+                    extra_body={"thinking": {"type": "disabled"}, "chat_template_kwargs": {"enable_thinking": False, "thinking": False}})
                 usage = getattr(response, "usage", None)
                 total = getattr(usage, "total_tokens", None)
                 if type(total) is int and total >= 0:

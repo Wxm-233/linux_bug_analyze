@@ -4,13 +4,15 @@ import csv
 import io
 import json
 import math
+import re
 import threading
 from pathlib import Path
 
 from .commit_source import iter_mainline_commits
 from .config import DEFAULT_API_KEY_FILE, DEFAULT_BASE_URL, DEFAULT_MODEL, resolve_api_key
-from .fast_screening import FastScreener, digest, save
-from .git_repository import GitRepository
+from .evidence import FIXES_RE
+from .fast_screening import COMPACT_SCREEN_CONTEXT, FastScreener, ReplicaPoolClient, digest, save
+from .git_repository import GitRepository, truncate_text_lines
 from .hash_filter import compile_rules, evaluate_commit, DEFAULT_CROSS_ARCH_INCLUDE
 from .reporting import write_text_atomic
 from .review_audit import make_audit_plan, audit_statistics
@@ -31,6 +33,31 @@ def csv_text(rows, fields):
     return '\ufeff' + stream.getvalue()
 
 
+def summarize_fixes_commits(repo, commit_body: str, max_items: int = 2) -> str:
+    """为含 Fixes: 标签的提交提取极简引入背景（不附带大体积旧 diff），辅助判断横向回归与契约背景。"""
+    if not repo or not commit_body:
+        return ''
+    fixes_hashes = list(dict.fromkeys(FIXES_RE.findall(commit_body)))[:max_items]
+    if not fixes_hashes:
+        return ''
+    summaries = []
+    for fh in fixes_hashes:
+        try:
+            fixed = repo.get_commit(fh, 0, include_diff=False)
+        except Exception:
+            continue
+        files_preview = ', '.join(fixed.files[:6])
+        if len(fixed.files) > 6:
+            files_preview += f' (+{len(fixed.files) - 6} files)'
+        brief_body, _ = truncate_text_lines(fixed.body, 450)
+        brief_body = ' '.join(brief_body.splitlines()).strip()
+        line = f'Fixes {fixed.hash[:12]} ("{fixed.subject}") [files: {files_preview}]'
+        if brief_body:
+            line += f' :: {brief_body}'
+        summaries.append(line)
+    return '\n'.join(summaries)
+
+
 class ReviewWorkflow:
     def __init__(self, settings, output=None):
         self.settings = settings
@@ -42,6 +69,17 @@ class ReviewWorkflow:
         self.runner = None
         self.cancel = threading.Event()
         self.repo = GitRepository(settings.linux_dir) if settings.linux_dir else None
+        self._candidates_cache = None
+
+    def _candidates(self):
+        ds = self.store.get('dataset')
+        expected = ds.get('candidates') if isinstance(ds, dict) else None
+        if self._candidates_cache is None or (expected is not None and len(self._candidates_cache) != expected):
+            records = self.store.records(True)
+            if expected is None or len(records) != expected:
+                return records
+            self._candidates_cache = records
+        return self._candidates_cache
 
     def require_ready(self):
         if not self.store.get('dataset'):
@@ -95,6 +133,7 @@ class ReviewWorkflow:
             # Paths in source config are provenance only.
             manifest = json.loads(json.dumps(manifest, default=str))
             self.store.set_meta(db, 'dataset', manifest)
+        self._candidates_cache = None
         self.export_dataset()
         self.progress = f'准备完成：扫描 {scanned}，候选 {candidates}。开始人工标注。'
 
@@ -113,19 +152,23 @@ class ReviewWorkflow:
         if self.store.get('frozen'):
             raise ValueError('本轮模型已冻结，不能再改变训练标签。新实验请使用新目录。')
         labels = self.store.labels('train')
+        candidates = self._candidates()
         if {v['label'] for v in labels.values()} >= {'related', 'unrelated'}:
-            scores, model = self.ranker.fit_predict(self.store.records(True), labels)
+            scores, model = self.ranker.fit_predict(candidates, labels)
+            for row in candidates:
+                row['score'] = float(scores[row['hash']])
             self.store.scores(scores)
             self.store.put('model', model)
             self.store.put('model_label_digest', digest(labels))
         else:
+            for row in candidates:
+                row['score'] = None
             self.store.put('model', None)
             with self.store.connect() as db:
                 db.execute('UPDATE commits SET score=NULL')
             self.store.put('model_label_digest', digest(labels))
 
-    def label(self, h, role, label, note=''):
-        self.require_ready()
+    def _validate_label_target(self, h, role):
         if role == 'train':
             if self.store.get('frozen') or not self.store.record(h)['candidate']:
                 raise ValueError('当前记录不能用于本轮训练。')
@@ -137,10 +180,25 @@ class ReviewWorkflow:
                 raise ValueError('不在抽样复核集合内。')
         else:
             raise ValueError('无效标注阶段')
+
+    def label(self, h, role, label, note=''):
+        self.require_ready()
+        self._validate_label_target(h, role)
         self.store.label(h, role, label, note)
         if role == 'train':
             self.train()
         self.export(full=False)
+
+    def label_batch(self, items, role='train'):
+        """批量保存同阶段标注，最后统一重训排序并导出一次，大幅降低大候选集下的 SQLite I/O。"""
+        self.require_ready()
+        for h, decision, note in items:
+            self._validate_label_target(h, role)
+            self.store.label(h, role, decision, note)
+        if role == 'train' and items:
+            self.train()
+        if items:
+            self.export(full=False)
 
     def freeze(self):
         self.require_ready()
@@ -152,7 +210,7 @@ class ReviewWorkflow:
         self.train()
         if not self.store.get('model'):
             raise ValueError('训练标签必须包含相关和不相关两类。')
-        records = self.store.records(True)
+        records = self._candidates()
         validation = score_stratified_sample([r for r in records if r['hash'] not in labels],
                                             self.options.validation_size, self.options.random_seed)
         snapshot = dict(created=now(), model=self.store.get('model'), labels=labels,
@@ -178,7 +236,7 @@ class ReviewWorkflow:
         if not self.store.get('frozen'):
             raise ValueError('请先冻结模型并进行阈值检查。')
         human = self.human_labels()
-        records = self.store.records(True)
+        records = self._candidates()
         selected = [r['hash'] for r in records if r['score'] >= threshold
                     and human.get(r['hash'], {}).get('label') not in ('related', 'unrelated')]
         pool = self.store.get('validation', [])
@@ -227,15 +285,27 @@ class ReviewWorkflow:
             raise ValueError('抽样已冻结；本轮 LLM 结果不能再改变。')
         output = self.output / 'llm'
         output.mkdir(exist_ok=True)
+        models_pool = self.options.screen_models
+        model_label = '+'.join(models_pool) if models_pool else (self.settings.model or DEFAULT_MODEL)
         if client is None and selection['hashes']:
             from .llm import create_openai_client
-            client = create_openai_client(resolve_api_key(None, self.settings.api_key_file or DEFAULT_API_KEY_FILE),
-                                           self.settings.base_url or DEFAULT_BASE_URL)
-        context = self.settings.context_md.read_text(encoding='utf-8') if self.settings.context_md else ''
-        self.runner = FastScreener(client, output, model=self.settings.model or DEFAULT_MODEL,
+            base_client = create_openai_client(resolve_api_key(None, self.settings.api_key_file or DEFAULT_API_KEY_FILE),
+                                               self.settings.base_url or DEFAULT_BASE_URL)
+            client = ReplicaPoolClient(base_client, models_pool) if models_pool else base_client
+        elif client is not None and len(models_pool) > 1:
+            client = ReplicaPoolClient(client, models_pool)
+        if self.options.compact_context:
+            context = COMPACT_SCREEN_CONTEXT
+        else:
+            context = self.settings.context_md.read_text(encoding='utf-8') if self.settings.context_md else ''
+        fixes_fn = (lambda c: summarize_fixes_commits(self.repo, c.body)) if self.options.include_fixes_summary else None
+        self.runner = FastScreener(client, output, model=model_label,
                                    endpoint=self.settings.base_url or DEFAULT_BASE_URL, context=context,
                                    workers=self.options.workers, max_requests=self.options.max_requests,
-                                   token_budget=self.options.token_budget)
+                                   token_budget=self.options.token_budget,
+                                   compact_chars=self.options.compact_chars, full_chars=self.options.full_chars,
+                                   format_retries=self.options.format_retries, transport_retries=self.options.transport_retries,
+                                   fixes_loader=fixes_fn)
         if self.cancel.is_set():
             self.runner.budget.stopped.set()
         try:
@@ -275,7 +345,7 @@ class ReviewWorkflow:
             # Recover after a crash between committing a label and updating scores.
             if labels and self.store.get('model_label_digest') != digest(labels):
                 raise ValueError('上次标注已保存，但排序尚未更新，请点击“重算排序”。')
-            return choose_next(self.store.records(True), labels, self.options.random_seed,
+            return choose_next(self._candidates(), labels, self.options.random_seed,
                                self.options.exploration_every)
         if role == 'validation':
             pool = self.store.get('validation', [])

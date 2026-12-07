@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace as NS
 from unittest import TestCase
 
-from linux_bug_analyze.fast_screening import FastScreener, SharedBudget
+from linux_bug_analyze.fast_screening import FastScreener, ReplicaPoolClient, SharedBudget
 from linux_bug_analyze.models import CommitInfo
 from linux_bug_analyze.screening import StopRun
 from tests.test_screening import response
@@ -124,3 +124,41 @@ class FastTests(TestCase):
         r=self.runner(lambda **kw:self.fail('wrong commit must not reach API'),workers=1)
         with self.assertRaises(ValueError):
             r.run_hashes(['bbbb'],lambda h:self.c)
+
+    def test_timeout_without_http_status_retries_instead_of_aborting(self):
+        calls=[]
+        def create(**kw):
+            calls.append(kw)
+            if len(calls)==1:
+                raise TimeoutError('Request timed out')
+            return response('related')
+        r=self.runner(create,transport_retries=1)
+        result=r.screen(self.c)
+        self.assertEqual(result['status'],'success')
+        self.assertEqual(len(calls),2)
+
+    def test_replica_pool_failover_and_round_robin(self):
+        seen=[]
+        def create(**kw):
+            seen.append(kw['model'])
+            if kw['model']=='local-01':
+                err=RuntimeError('500 upstream')
+                err.status_code=500
+                raise err
+            return response('related')
+        base=NS(chat=NS(completions=NS(create=create)))
+        pool=ReplicaPoolClient(base,('local-01','local-02','local-03'))
+        pool.create(model='ignored',messages=[])
+        pool.create(model='ignored',messages=[])
+        self.assertEqual(seen,['local-01','local-02','local-02'])
+
+    def test_fixes_loader_injects_citeable_fixes_context(self):
+        captured=[]
+        def create(**kw):
+            captured.append(kw['messages'][1]['content'])
+            return response('related',ids=[7])
+        r=self.runner(create,fixes_loader=lambda c:'Fixes 1234567890ab ("arm64: old change") [files: kernel/fork.c]')
+        res=r.screen(self.c)
+        self.assertEqual(res['status'],'success')
+        self.assertIn('fixes_context:',captured[0])
+        self.assertIn('Fixes 1234567890ab',res['decision']['evidence'][0])
